@@ -52,6 +52,35 @@ const DEFAULT_TIMEOUT_MS = 10_000;
  *  byte comparison. */
 const MAX_PANE_ID_BYTES = 256;
 
+function translated(key: string, args?: Record<string, string>): string {
+  return editor.t(key, args) || key;
+}
+
+function translatedError(error: string): string {
+  const exact: Record<string, string> = {
+    "no active buffer": "status.no_active_buffer",
+    "no buffer info for active buffer": "status.no_buffer_info",
+    "virtual buffers are not supported": "status.virtual_buffer",
+    "terminal buffers are not supported": "status.terminal_buffer",
+    "unnamed buffers are not supported": "status.unnamed_buffer",
+    "buffer is not indexed (line count unknown)": "status.unindexed_buffer",
+    "no cursor in active buffer": "status.no_cursor",
+    "no selection (select a non-empty range first)": "status.no_selection",
+    "selection extends past buffer end": "status.selection_past_end",
+  };
+  const key = exact[error];
+  if (key) return translated(key);
+  const selection = /^selection is (\d+) bytes \(max (\d+)\)$/.exec(error);
+  if (selection) return translated("status.selection_too_large", { bytes: selection[1], max: selection[2] });
+  const payload = /^payload is (\d+) bytes \(max (\d+) bytes\)$/.exec(error);
+  if (payload) return translated("status.payload_too_large_bytes", { bytes: payload[1], max: payload[2] });
+  return translated("status.send_failed", {
+    agent: "Herdr",
+    pane: "?",
+    detail: `: ${error}`,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Path + pane-id helpers
 // ---------------------------------------------------------------------------
@@ -413,13 +442,12 @@ function firstLine(s: string): string {
 /** Run a read-only herdr subcommand in `cwd`; throws on non-zero exit. */
 async function herdrJson(root: string, args: string[]): Promise<string> {
   const res = await spawnTimed(args, root);
-  if ("timedOut" in res) throw new Error(`herdr ${args.join(" ")} timed out`);
+  if ("timedOut" in res) throw new Error(translated("status.cli_timeout", { command: args.join(" ") }));
   if (res.exit_code !== 0) {
-    throw new Error(
-      `herdr ${args.join(" ")} failed (exit ${res.exit_code})${
-        res.stderr ? ": " + firstLine(res.stderr) : ""
-      }`,
-    );
+    throw new Error(translated("status.cli_failed", {
+      command: args.join(" "), exit: String(res.exit_code),
+      detail: res.stderr ? `: ${firstLine(res.stderr)}` : "",
+    }));
   }
   return res.stdout;
 }
@@ -475,12 +503,12 @@ function sameIdentity(expected: AgentCandidate, actual: AgentCandidate): boolean
 
 async function revalidateTarget(root: string, target: AgentCandidate): Promise<void> {
   const result = await spawnTimed(["agent", "get", target.paneId], root);
-  if ("timedOut" in result) throw new Error("agent identity check timed out");
-  if (result.exit_code !== 0) throw new Error("agent disappeared before send");
+  if ("timedOut" in result) throw new Error(translated("status.identity_timeout"));
+  if (result.exit_code !== 0) throw new Error(translated("status.agent_disappeared"));
   const raw = rawAgentFromGet(result.stdout);
   const actual = raw ? candidateFromRaw(raw, root) : null;
   if (!actual || !sameIdentity(target, actual)) {
-    throw new Error("agent identity changed before send");
+    throw new Error(translated("status.identity_changed"));
   }
 }
 
@@ -637,14 +665,14 @@ async function discoverTarget(root: string): Promise<AgentCandidate | SendResult
       herdrJson(root, ["worktree", "list", "--json"]),
     ]);
   } catch (e) {
-    return { ok: false, error: errMsg(e) };
+    return { ok: false, error: translatedError(errMsg(e)) };
   }
 
   const candidates = buildCandidates(root, agentJson, worktreeJson, selfPaneId());
   const decision = decideTarget(root, candidates);
-  if (decision.kind === "NoAgents") return { ok: false, error: "no agents running" };
-  if (decision.kind === "NoMatch") return { ok: false, error: `no agent found in ${decision.root}` };
-  if (decision.kind === "Duplicate") return { ok: false, error: `${decision.count} agents have duplicate identity` };
+  if (decision.kind === "NoAgents") return { ok: false, error: translated("status.no_agents") };
+  if (decision.kind === "NoMatch") return { ok: false, error: translated("status.no_match", { root: decision.root }) };
+  if (decision.kind === "Duplicate") return { ok: false, error: translated("status.duplicate_identity", { count: String(decision.count) }) };
 
   const remembered = rememberedTarget(root, candidates);
   if (remembered) return remembered;
@@ -664,7 +692,7 @@ async function discoverTarget(root: string): Promise<AgentCandidate | SendResult
     }) => {
       if (args.prompt_type !== "herdr-agent-picker") return true;
       if (args.selected_index === null || !candidates[args.selected_index]) {
-        finish({ ok: false, error: "cancelled" });
+        finish({ ok: false, error: translated("status.cancelled") });
       } else {
         const candidate = candidates[args.selected_index];
         rememberTarget(root, candidate);
@@ -673,13 +701,13 @@ async function discoverTarget(root: string): Promise<AgentCandidate | SendResult
       return true;
     });
     registerHandler("herdr_context_picker_cancel", (args: { prompt_type: string }) => {
-      if (args.prompt_type === "herdr-agent-picker") finish({ ok: false, error: "cancelled" });
+      if (args.prompt_type === "herdr-agent-picker") finish({ ok: false, error: translated("status.cancelled") });
       return true;
     });
     editor.on("prompt_confirmed", "herdr_context_picker_confirm");
     editor.on("prompt_cancelled", "herdr_context_picker_cancel");
     editor.startPrompt(
-      editor.t("picker.agent") || "Send to Herdr agent:",
+      translated("picker.agent"),
       "herdr-agent-picker",
       true,
     );
@@ -697,13 +725,15 @@ async function sendPayload(root: string, payload: string): Promise<SendResult> {
   try {
     await revalidateTarget(root, target);
     const result = await spawnTimed(["pane", "send-text", target.paneId, payload], root);
-    if ("timedOut" in result) return { ok: false, error: "send timed out" };
+    if ("timedOut" in result) return { ok: false, error: translated("status.send_timeout") };
     if (result.exit_code !== 0) {
-      return { ok: false, error: `send to ${target.agent} (${target.paneId}) failed: ${firstLine(result.stderr)}` };
+      return { ok: false, error: translated("status.send_failed", {
+        agent: target.agent, pane: target.paneId, detail: firstLine(result.stderr),
+      }) };
     }
     return { ok: true, target };
   } catch (e) {
-    return { ok: false, error: errMsg(e) };
+    return { ok: false, error: translatedError(errMsg(e)) };
   }
 }
 
@@ -720,7 +750,7 @@ async function sendPayload(root: string, payload: string): Promise<SendResult> {
  *  reports them via the status bar. */
 function herdrSendSelectionHandler(): void {
   void herdrSendSelectionAsync().catch((e: unknown) => {
-    editor.setStatus(`Herdr: ${errMsg(e)}`);
+    editor.setStatus(translatedError(errMsg(e)));
   });
 }
 
@@ -728,21 +758,21 @@ async function herdrSendSelectionAsync(): Promise<void> {
   let sel: Selection;
   const captured = await captureSelection();
   if (typeof captured === "string") {
-    editor.setStatus(`Herdr: ${captured}`);
+    editor.setStatus(translated("status.with_prefix", { detail: translatedError(captured) }));
     return;
   }
   sel = captured;
   const comment = await editor.prompt(
-    editor.t("prompt.comment") || "Comment (optional):",
+    translated("prompt.comment"),
     "",
   );
   if (comment === null) {
-    editor.setStatus(editor.t("status.cancelled") || "Cancelled");
+    editor.setStatus(translated("status.cancelled"));
     return;
   }
   const built = buildPayload(sel, comment);
   if (!built.ok) {
-    editor.setStatus(`Herdr: ${built.error}`);
+    editor.setStatus(translated("status.with_prefix", { detail: translatedError(built.error) }));
     return;
   }
   const payload = built.payload;
@@ -750,12 +780,19 @@ async function herdrSendSelectionAsync(): Promise<void> {
   const root = editor.getCwd();
   const sent = await sendPayload(root, payload);
   if (!sent.ok) {
-    editor.setStatus(`Herdr: ${sent.error ?? "send failed"}`);
+    editor.setStatus(translated("status.with_prefix", {
+      detail: sent.error ?? translated("status.send_failed", { agent: "agent", pane: "?", detail: "" }),
+    }));
     return;
   }
   const target = sent.target;
   editor.setStatus(
-    `Herdr: sent lines ${sel.startLine}-${sel.endLine} to ${target?.agent ?? "agent"} (${target?.paneId ?? "?"})`,
+    translated("status.sent_lines", {
+      start: String(sel.startLine),
+      end: String(sel.endLine),
+      agent: target?.agent ?? "agent",
+      pane: target?.paneId ?? "?",
+    }),
   );
 }
 
@@ -803,7 +840,7 @@ function selectionIdentity(sel: Selection): string {
 async function herdrComposeSelectionAsync(): Promise<void> {
   const captured = await captureSelection();
   if (typeof captured === "string") {
-    editor.setStatus(`Herdr: ${captured}`);
+    editor.setStatus(translated("status.with_prefix", { detail: translatedError(captured) }));
     return;
   }
   const root = editor.getCwd();
@@ -831,21 +868,23 @@ async function herdrComposeSelectionAsync(): Promise<void> {
     writeDraft(root, identity, comment);
     const built = buildPayload(captured, comment);
     if (!built.ok) {
-      editor.setStatus(`Herdr: ${built.error}`);
+      editor.setStatus(translated("status.with_prefix", { detail: translatedError(built.error) }));
       return;
     }
     const result = await sendPayload(root, built.payload);
     if (result.ok) {
       removeDraft(root, identity);
-      editor.setStatus(editor.t("status.sent") || "Herdr selection sent");
+      editor.setStatus(translated("status.sent"));
     } else {
-      editor.setStatus(`Herdr: ${result.error ?? "send failed"}`);
+      editor.setStatus(translated("status.with_prefix", {
+        detail: result.error ?? translated("status.send_failed", { agent: "agent", pane: "?", detail: "" }),
+      }));
     }
   };
   const render = () => col(
     textArea({ value, rows: 7, fullWidth: true, focused: true, key: "comment" }),
-    button(editor.t("prompt.compose_submit") || "Send", { key: "send", intent: "primary" }),
-    hintBar([{ keys: "Tab", label: editor.t("prompt.compose_submit") || "send" }, { keys: "Esc", label: editor.t("prompt.compose_cancel") || "cancel" }]),
+    button(translated("prompt.compose_submit"), { key: "send", intent: "primary" }),
+    hintBar([{ keys: "Tab", label: translated("prompt.compose_submit") }, { keys: "Esc", label: translated("prompt.compose_cancel") }]),
   );
   registerHandler(widgetHandler, (event: {
     panel_id: number;
@@ -869,7 +908,7 @@ async function herdrComposeSelectionAsync(): Promise<void> {
     panel.mount(render(), {
       widthPct: 76,
       heightPct: 48,
-      title: editor.t("prompt.compose") || "Compose comment",
+      title: translated("prompt.compose"),
       closable: true,
     });
   } catch (error) {
@@ -879,7 +918,7 @@ async function herdrComposeSelectionAsync(): Promise<void> {
   }
 }
 registerHandler("herdr_compose_selection", () => {
-  void herdrComposeSelectionAsync().catch(e => editor.setStatus(`Herdr: ${errMsg(e)}`));
+  void herdrComposeSelectionAsync().catch(e => editor.setStatus(translatedError(errMsg(e))));
 });
 
 function errMsg(e: unknown): string {
@@ -916,9 +955,10 @@ declare global {
 
 async function sendBatch(batch: HerdrBatch): Promise<{ ok: boolean; error?: string }> {
   if (!batch.root || !Array.isArray(batch.items)) {
-    return { ok: false, error: "invalid Herdr batch" };
+    return { ok: false, error: translated("status.invalid_batch") };
   }
   const chunks: string[] = [];
+  chunks.push(`Root: ${batch.root}\n`);
   if (batch.range) chunks.push(`Review: ${batch.range}\n`);
   if (batch.note) chunks.push(`Overall note: ${batch.note}\n`);
   for (const item of batch.items) {
@@ -932,7 +972,10 @@ async function sendBatch(batch: HerdrBatch): Promise<{ ok: boolean; error?: stri
   }
   const payload = chunks.join("");
   if (editor.utf8ByteLength(payload) > MAX_PAYLOAD_BYTES) {
-    return { ok: false, error: `payload is too large (max ${MAX_PAYLOAD_BYTES} bytes)` };
+    return { ok: false, error: translated("status.payload_too_large", {
+      bytes: String(editor.utf8ByteLength(payload)),
+      max: String(MAX_PAYLOAD_BYTES),
+    }) };
   }
   return sendPayload(batch.root, payload);
 }
@@ -940,13 +983,13 @@ async function sendBatch(batch: HerdrBatch): Promise<{ ok: boolean; error?: stri
 editor.exportPluginApi("herdr-context", { sendBatch });
 
 editor.registerCommand(
-  editor.t("cmd.send_selection") || "Herdr: Send Selection to Agent",
-  editor.t("cmd.send_selection_desc") || "Send the current selection to a Herdr agent without pressing Enter.",
+  translated("cmd.send_selection"),
+  translated("cmd.send_selection_desc"),
   "herdr_send_selection",
 );
 
 editor.registerCommand(
-  editor.t("cmd.compose_selection") || "Herdr: Compose and Send Selection",
-  editor.t("cmd.compose_selection_desc") || "Compose a multi-line comment and send the current selection.",
+  translated("cmd.compose_selection"),
+  translated("cmd.compose_selection_desc"),
   "herdr_compose_selection",
 );

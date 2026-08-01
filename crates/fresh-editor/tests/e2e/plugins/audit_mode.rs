@@ -2203,6 +2203,12 @@ fn audit_alt_s_sends_ordered_batch_and_consumes_review_state() {
         "fn main() {\n    println!(\"changed\");\n    let answer = 42;\n}\n",
     )
     .unwrap();
+    let lib_rs = repo.path.join("src/lib.rs");
+    fs::write(
+        &lib_rs,
+        "pub struct Config {\n    pub port: u16,\n    pub host: String,\n}\n\npub fn process_request(data: &str) -> String {\n    format!(\"Reviewed: {}\", data)\n}\n",
+    )
+    .unwrap();
     write_audit_herdr_scenario(&repo.path, "claude", 0);
 
     let mut harness = EditorTestHarness::with_config_and_working_dir(
@@ -2221,6 +2227,18 @@ fn audit_alt_s_sends_ordered_batch_and_consumes_review_state() {
         .unwrap();
     harness.wait_for_prompt().unwrap();
     harness.type_text("check ordering").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('.'), KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .send_key(KeyCode::Char('c'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("check second line").unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
@@ -2257,14 +2275,57 @@ fn audit_alt_s_sends_ordered_batch_and_consumes_review_state() {
     assert_eq!(send[1], "send-text");
     assert_eq!(send[2], "wC:audit");
     let payload = &send[3];
-    assert!(payload.contains("Review: working tree review"));
-    assert!(payload.contains("Overall note: overall context"));
-    assert!(payload.contains("File: src/main.rs"));
-    assert!(payload.contains("Comment: check ordering"));
+    let root = repo.path.canonicalize().unwrap();
+    assert!(payload.starts_with(&format!("Root: {}\n", root.display())));
+    assert!(payload.contains("Review: working tree review\n"));
+    assert!(payload.contains("Overall note: overall context\n"));
+    let expected_first =
+        "File: src/lib.rs (lines 3-3) [context]\nLine:      pub host: String,\nComment: check ordering\n";
+    let expected_second =
+        "File: src/main.rs (lines 1-1) [context]\nLine:  fn main() {\nComment: check second line\n";
+    assert!(
+        payload.contains(expected_first),
+        "first comment fields missing: {payload:?}"
+    );
+    assert!(
+        payload.contains(expected_second),
+        "second comment fields missing: {payload:?}"
+    );
+    assert!(
+        payload.find(expected_first).unwrap() < payload.find("Comment: check second line").unwrap(),
+        "batch must preserve panel line order: {payload:?}"
+    );
 
     assert!(
         !payload.contains("herdr_scenario.json"),
         "only panel comments belong in the batch"
+    );
+
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            !screen.contains("check ordering") && !screen.contains("check second line")
+        })
+        .unwrap();
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    assert!(
+        !harness.screen_to_string().contains("overall context"),
+        "successful send must clear the note"
+    );
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    let call_count = calls.len();
+    harness
+        .send_key(KeyCode::Char('S'), KeyModifiers::ALT)
+        .unwrap();
+    harness.render().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(
+        recorded_herdr_calls(&repo.path).len(),
+        call_count,
+        "consumed comments and note must not trigger a second CLI send"
     );
 }
 
