@@ -57,6 +57,9 @@ function translated(key: string, args?: Record<string, string>): string {
 }
 
 function translatedError(error: string): string {
+  // Errors from the CLI helpers are already localized before they reach a
+  // caller catch block. Do not wrap those messages in the generic send error.
+  if (error.endsWith(" timed out") || error.includes(" timed out:")) return error;
   const exact: Record<string, string> = {
     "no active buffer": "status.no_active_buffer",
     "no buffer info for active buffer": "status.no_buffer_info",
@@ -72,7 +75,7 @@ function translatedError(error: string): string {
   if (key) return translated(key);
   const selection = /^selection is (\d+) bytes \(max (\d+)\)$/.exec(error);
   if (selection) return translated("status.selection_too_large", { bytes: selection[1], max: selection[2] });
-  const payload = /^payload is (\d+) bytes \(max (\d+) bytes\)$/.exec(error);
+  const payload = /^payload is (\d+) bytes \(max (\d+)(?: bytes)?\)$/.exec(error);
   if (payload) return translated("status.payload_too_large_bytes", { bytes: payload[1], max: payload[2] });
   return translated("status.send_failed", {
     agent: "Herdr",
@@ -713,7 +716,7 @@ async function discoverTarget(root: string): Promise<AgentCandidate | SendResult
     );
     editor.setPromptSuggestions(candidates.map(candidate => ({
       text: `${candidate.agent} (${candidate.paneId})`,
-      description: candidate.cwd ?? candidate.workspaceId ?? "workspace context",
+      description: candidate.cwd ?? candidate.workspaceId ?? translated("picker.workspace_context"),
       value: candidate.paneId,
     })));
   });

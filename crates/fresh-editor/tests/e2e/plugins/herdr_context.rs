@@ -65,6 +65,24 @@ struct EnvVarGuard {
     old: Option<String>,
 }
 
+struct LocaleGuard {
+    old: String,
+}
+
+impl LocaleGuard {
+    fn set(locale: &str) -> Self {
+        let old = fresh::i18n::current_locale();
+        fresh::i18n::set_locale(locale);
+        Self { old }
+    }
+}
+
+impl Drop for LocaleGuard {
+    fn drop(&mut self) {
+        fresh::i18n::set_locale(&self.old);
+    }
+}
+
 impl EnvVarGuard {
     fn set(key: &'static str, val: &str) -> Self {
         let old = std::env::var(key).ok();
@@ -165,13 +183,13 @@ impl Env {
     }
 
     fn harness(&self) -> EditorTestHarness {
-        EditorTestHarness::with_config_and_working_dir(
-            140,
-            30,
-            Default::default(),
-            self.root.clone(),
-        )
-        .unwrap()
+        self.harness_with_locale("en")
+    }
+
+    fn harness_with_locale(&self, locale: &str) -> EditorTestHarness {
+        let mut config = fresh::config::Config::default();
+        config.locale = fresh::config::LocaleName(Some(locale.to_string()));
+        EditorTestHarness::with_config_and_working_dir(140, 30, config, self.root.clone()).unwrap()
     }
 }
 
@@ -1019,8 +1037,19 @@ fn comment_counts_toward_utf8_payload_cap() {
     h.render().unwrap();
     h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
         .unwrap();
-    run_send_command_with_comment(&mut h, &"b".repeat(2_000));
-    wait_for_status(&mut h, "payload is");
+    h.send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    h.type_text("Herdr: Send Selection to Agent").unwrap();
+    h.wait_until(|h| h.screen_to_string().contains("Send Selection to Agent"))
+        .unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    h.wait_for_prompt().unwrap();
+    let _locale = LocaleGuard::set("es");
+    h.type_text(&"b".repeat(2_000)).unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    h.wait_until(|h| h.get_status_bar().contains("la carga"))
+        .unwrap();
+    assert!(!h.get_status_bar().contains("payload is"));
     assert_eq!(
         recorded_argv(&root).len(),
         0,

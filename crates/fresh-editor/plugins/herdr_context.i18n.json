@@ -11,6 +11,7 @@
     "status.sent": "Herdr selection sent",
     "status.sent_lines": "Herdr: sent lines %{start}-%{end} to %{agent} (%{pane})",
     "picker.agent": "Send to Herdr agent:",
+    "picker.workspace_context": "workspace context",
     "prompt.compose_submit": "Send",
     "prompt.compose_cancel": "cancel",
     "status.no_active_buffer": "no active buffer",
@@ -49,6 +50,7 @@
     "status.sent": "Výběr odeslán Herdr",
     "status.sent_lines": "Herdr: odeslány řádky %{start}-%{end} agentovi %{agent} (%{pane})",
     "picker.agent": "Odeslat agentovi Herdr:",
+    "picker.workspace_context": "kontext pracovního prostoru",
     "prompt.compose_submit": "Odeslat",
     "prompt.compose_cancel": "zrušit",
     "status.no_active_buffer": "aktivní buffer neexistuje",
@@ -87,6 +89,7 @@
     "status.sent": "Auswahl an Herdr gesendet",
     "status.sent_lines": "Herdr: Zeilen %{start}-%{end} an %{agent} (%{pane}) gesendet",
     "picker.agent": "An Herdr-Agent senden:",
+    "picker.workspace_context": "kontext pracovního prostoru",
     "prompt.compose_submit": "Senden",
     "prompt.compose_cancel": "abbrechen",
     "status.no_active_buffer": "kein aktiver Buffer",
@@ -125,6 +128,7 @@
     "status.sent": "Selección enviada a Herdr",
     "status.sent_lines": "Herdr: líneas %{start}-%{end} enviadas a %{agent} (%{pane})",
     "picker.agent": "Enviar al agente Herdr:",
+    "picker.workspace_context": "contexto del espacio de trabajo",
     "prompt.compose_submit": "Enviar",
     "prompt.compose_cancel": "cancelar",
     "status.no_active_buffer": "no hay buffer activo", "status.no_buffer_info": "no hay información del buffer", "status.virtual_buffer": "los buffers virtuales no son compatibles", "status.terminal_buffer": "los buffers de terminal no son compatibles", "status.unnamed_buffer": "los buffers sin nombre no son compatibles", "status.unindexed_buffer": "el buffer no está indexado (número de líneas desconocido)", "status.no_cursor": "no hay cursor en el buffer activo", "status.no_selection": "no hay selección (selecciona un rango no vacío)", "status.selection_past_end": "la selección supera el final del buffer", "status.selection_too_large": "la selección tiene %{bytes} bytes (máximo %{max})", "status.payload_too_large_bytes": "la carga tiene %{bytes} bytes (máximo %{max} bytes)", "status.payload_too_large": "la carga es demasiado grande (máximo %{max} bytes)", "status.no_agents": "no hay agentes en ejecución", "status.no_match": "no se encontró ningún agente en %{root}", "status.duplicate_identity": "%{count} agentes tienen identidad duplicada", "status.cli_timeout": "el comando Herdr %{command} agotó el tiempo", "status.cli_failed": "falló el comando Herdr %{command} (salida %{exit})%{detail}", "status.identity_timeout": "agotó el tiempo al comprobar la identidad del agente", "status.agent_disappeared": "el agente desapareció antes del envío", "status.identity_changed": "la identidad del agente cambió antes del envío", "status.send_timeout": "agotó el tiempo del envío", "status.send_failed": "falló el envío a %{agent} (%{pane}): %{detail}", "status.invalid_batch": "lote de Herdr no válido"
@@ -141,6 +145,7 @@
     "status.sent": "Sélection envoyée à Herdr",
     "status.sent_lines": "Herdr : lignes %{start}-%{end} envoyées à %{agent} (%{pane})",
     "picker.agent": "Envoyer à l’agent Herdr :",
+    "picker.workspace_context": "contexte de l’espace de travail",
     "prompt.compose_submit": "Envoyer",
     "prompt.compose_cancel": "annuler",
     "status.no_active_buffer": "aucun tampon actif", "status.no_buffer_info": "informations du tampon indisponibles", "status.virtual_buffer": "les tampons virtuels ne sont pas pris en charge", "status.terminal_buffer": "les tampons de terminal ne sont pas pris en charge", "status.unnamed_buffer": "les tampons sans nom ne sont pas pris en charge", "status.unindexed_buffer": "le tampon n’est pas indexé (nombre de lignes inconnu)", "status.no_cursor": "aucun curseur dans le tampon actif", "status.no_selection": "aucune sélection (sélectionnez une plage non vide)", "status.selection_past_end": "la sélection dépasse la fin du tampon", "status.selection_too_large": "la sélection fait %{bytes} octets (maximum %{max})", "status.payload_too_large_bytes": "la charge fait %{bytes} octets (maximum %{max} octets)", "status.payload_too_large": "la charge est trop grande (maximum %{max} octets)", "status.no_agents": "aucun agent en cours", "status.no_match": "aucun agent trouvé dans %{root}", "status.duplicate_identity": "%{count} agents ont une identité dupliquée", "status.cli_timeout": "la commande Herdr %{command} a expiré", "status.cli_failed": "échec de la commande Herdr %{command} (sortie %{exit})%{detail}", "status.identity_timeout": "la vérification d’identité de l’agent a expiré", "status.agent_disappeared": "l’agent a disparu avant l’envoi", "status.identity_changed": "l’identité de l’agent a changé avant l’envoi", "status.send_timeout": "l’envoi a expiré", "status.send_failed": "échec de l’envoi à %{agent} (%{pane}) : %{detail}", "status.invalid_batch": "lot Herdr invalide"
@@ -157,6 +162,7 @@
     "status.sent": "Selezione inviata a Herdr",
     "status.sent_lines": "Herdr: righe %{start}-%{end} inviate a %{agent} (%{pane})",
     "picker.agent": "Invia all’agente Herdr:",
+    "picker.workspace_context": "contesto dell’area di lavoro",
     "prompt.compose_submit": "Invia",
     "prompt.compose_cancel": "annulla",
     "status.no_active_buffer": "nessun buffer attivo", "status.no_buffer_info": "informazioni buffer non disponibili", "status.virtual_buffer": "i buffer virtuali non sono supportati", "status.terminal_buffer": "i buffer terminale non sono supportati", "status.unnamed_buffer": "i buffer senza nome non sono supportati", "status.unindexed_buffer": "il buffer non è indicizzato (numero righe sconosciuto)", "status.no_cursor": "nessun cursore nel buffer attivo", "status.no_selection": "nessuna selezione (seleziona un intervallo non vuoto)", "status.selection_past_end": "la selezione supera la fine del buffer", "status.selection_too_large": "la selezione è di %{bytes} byte (massimo %{max})", "status.payload_too_large_bytes": "il payload è di %{bytes} byte (massimo %{max} byte)", "status.payload_too_large": "il payload è troppo grande (massimo %{max} byte)", "status.no_agents": "nessun agente in esecuzione", "status.no_match": "nessun agente trovato in %{root}", "status.duplicate_identity": "%{count} agenti hanno identità duplicata", "status.cli_timeout": "il comando Herdr %{command} è scaduto", "status.cli_failed": "comando Herdr %{command} non riuscito (uscita %{exit})%{detail}", "status.identity_timeout": "verifica identità agente scaduta", "status.agent_disappeared": "agente scomparso prima dell’invio", "status.identity_changed": "identità agente cambiata prima dell’invio", "status.send_timeout": "invio scaduto", "status.send_failed": "invio a %{agent} (%{pane}) non riuscito: %{detail}", "status.invalid_batch": "batch Herdr non valido"
@@ -173,6 +179,7 @@
     "status.sent": "Herdrへ選択範囲を送信しました",
     "status.sent_lines": "Herdr: 行 %{start}-%{end} を %{agent} (%{pane}) へ送信しました",
     "picker.agent": "Herdrエージェントへ送信:",
+    "picker.workspace_context": "ワークスペースのコンテキスト",
     "prompt.compose_submit": "送信",
     "prompt.compose_cancel": "キャンセル",
     "status.no_active_buffer": "アクティブなバッファがありません", "status.no_buffer_info": "バッファ情報がありません", "status.virtual_buffer": "仮想バッファは未対応です", "status.terminal_buffer": "端末バッファは未対応です", "status.unnamed_buffer": "名前のないバッファは未対応です", "status.unindexed_buffer": "バッファが索引化されていません（行数不明）", "status.no_cursor": "アクティブなバッファにカーソルがありません", "status.no_selection": "選択範囲がありません（空でない範囲を選択してください）", "status.selection_past_end": "選択範囲がバッファ末尾を超えています", "status.selection_too_large": "選択範囲は %{bytes} バイトです（最大 %{max}）", "status.payload_too_large_bytes": "ペイロードは %{bytes} バイトです（最大 %{max} バイト）", "status.payload_too_large": "ペイロードが大きすぎます（最大 %{max} バイト）", "status.no_agents": "実行中のエージェントがありません", "status.no_match": "%{root} にエージェントが見つかりません", "status.duplicate_identity": "%{count} 個のエージェントで識別情報が重複しています", "status.cli_timeout": "Herdr コマンド %{command} がタイムアウトしました", "status.cli_failed": "Herdr コマンド %{command} に失敗しました（終了 %{exit}）%{detail}", "status.identity_timeout": "エージェントの識別情報確認がタイムアウトしました", "status.agent_disappeared": "送信前にエージェントが消えました", "status.identity_changed": "送信前にエージェントの識別情報が変わりました", "status.send_timeout": "送信がタイムアウトしました", "status.send_failed": "%{agent} (%{pane}) への送信に失敗しました: %{detail}", "status.invalid_batch": "無効な Herdr バッチです"
@@ -189,6 +196,7 @@
     "status.sent": "선택 영역을 Herdr로 보냈습니다",
     "status.sent_lines": "Herdr: %{start}-%{end}줄을 %{agent} (%{pane})로 보냈습니다",
     "picker.agent": "Herdr 에이전트로 보내기:",
+    "picker.workspace_context": "작업 공간 컨텍스트",
     "prompt.compose_submit": "보내기",
     "prompt.compose_cancel": "취소",
     "status.no_active_buffer": "활성 버퍼가 없습니다", "status.no_buffer_info": "버퍼 정보가 없습니다", "status.virtual_buffer": "가상 버퍼는 지원되지 않습니다", "status.terminal_buffer": "터미널 버퍼는 지원되지 않습니다", "status.unnamed_buffer": "이름 없는 버퍼는 지원되지 않습니다", "status.unindexed_buffer": "버퍼가 색인되지 않았습니다(줄 수 알 수 없음)", "status.no_cursor": "활성 버퍼에 커서가 없습니다", "status.no_selection": "선택 영역이 없습니다(비어 있지 않은 범위를 선택하세요)", "status.selection_past_end": "선택 영역이 버퍼 끝을 넘습니다", "status.selection_too_large": "선택 영역은 %{bytes}바이트입니다(최대 %{max})", "status.payload_too_large_bytes": "페이로드는 %{bytes}바이트입니다(최대 %{max}바이트)", "status.payload_too_large": "페이로드가 너무 큽니다(최대 %{max}바이트)", "status.no_agents": "실행 중인 에이전트가 없습니다", "status.no_match": "%{root}에서 에이전트를 찾지 못했습니다", "status.duplicate_identity": "%{count}개 에이전트의 식별 정보가 중복됩니다", "status.cli_timeout": "Herdr 명령 %{command} 시간이 초과되었습니다", "status.cli_failed": "Herdr 명령 %{command} 실패(종료 %{exit})%{detail}", "status.identity_timeout": "에이전트 식별 확인 시간이 초과되었습니다", "status.agent_disappeared": "전송 전에 에이전트가 사라졌습니다", "status.identity_changed": "전송 전에 에이전트 식별 정보가 변경되었습니다", "status.send_timeout": "전송 시간이 초과되었습니다", "status.send_failed": "%{agent} (%{pane}) 전송 실패: %{detail}", "status.invalid_batch": "잘못된 Herdr 배치입니다"
@@ -205,6 +213,7 @@
     "status.sent": "Seleção enviada para Herdr",
     "status.sent_lines": "Herdr: linhas %{start}-%{end} enviadas para %{agent} (%{pane})",
     "picker.agent": "Enviar para o agente Herdr:",
+    "picker.workspace_context": "contexto do espaço de trabalho",
     "prompt.compose_submit": "Enviar",
     "prompt.compose_cancel": "cancelar",
     "status.no_active_buffer": "não há buffer ativo", "status.no_buffer_info": "informações do buffer indisponíveis", "status.virtual_buffer": "buffers virtuais não são compatíveis", "status.terminal_buffer": "buffers de terminal não são compatíveis", "status.unnamed_buffer": "buffers sem nome não são compatíveis", "status.unindexed_buffer": "o buffer não está indexado (número de linhas desconhecido)", "status.no_cursor": "não há cursor no buffer ativo", "status.no_selection": "nenhuma seleção (selecione um intervalo não vazio)", "status.selection_past_end": "a seleção ultrapassa o fim do buffer", "status.selection_too_large": "a seleção tem %{bytes} bytes (máximo %{max})", "status.payload_too_large_bytes": "o payload tem %{bytes} bytes (máximo %{max} bytes)", "status.payload_too_large": "o payload é grande demais (máximo %{max} bytes)", "status.no_agents": "nenhum agente em execução", "status.no_match": "nenhum agente encontrado em %{root}", "status.duplicate_identity": "%{count} agentes têm identidade duplicada", "status.cli_timeout": "o comando Herdr %{command} expirou", "status.cli_failed": "falha no comando Herdr %{command} (saída %{exit})%{detail}", "status.identity_timeout": "a verificação de identidade do agente expirou", "status.agent_disappeared": "o agente desapareceu antes do envio", "status.identity_changed": "a identidade do agente mudou antes do envio", "status.send_timeout": "o envio expirou", "status.send_failed": "falha ao enviar para %{agent} (%{pane}): %{detail}", "status.invalid_batch": "lote Herdr inválido"
@@ -221,6 +230,7 @@
     "status.sent": "Выделение отправлено в Herdr",
     "status.sent_lines": "Herdr: строки %{start}-%{end} отправлены агенту %{agent} (%{pane})",
     "picker.agent": "Отправить агенту Herdr:",
+    "picker.workspace_context": "контекст рабочего пространства",
     "prompt.compose_submit": "Отправить",
     "prompt.compose_cancel": "отмена",
     "status.no_active_buffer": "нет активного буфера", "status.no_buffer_info": "нет информации о буфере", "status.virtual_buffer": "виртуальные буферы не поддерживаются", "status.terminal_buffer": "терминальные буферы не поддерживаются", "status.unnamed_buffer": "безымянные буферы не поддерживаются", "status.unindexed_buffer": "буфер не индексирован (число строк неизвестно)", "status.no_cursor": "в активном буфере нет курсора", "status.no_selection": "нет выделения (выберите непустой диапазон)", "status.selection_past_end": "выделение выходит за конец буфера", "status.selection_too_large": "выделение занимает %{bytes} байт (максимум %{max})", "status.payload_too_large_bytes": "данные занимают %{bytes} байт (максимум %{max} байт)", "status.payload_too_large": "данные слишком велики (максимум %{max} байт)", "status.no_agents": "нет запущенных агентов", "status.no_match": "в %{root} агент не найден", "status.duplicate_identity": "у %{count} агентов дублируется идентичность", "status.cli_timeout": "команда Herdr %{command} превысила время ожидания", "status.cli_failed": "команда Herdr %{command} завершилась с ошибкой (код %{exit})%{detail}", "status.identity_timeout": "проверка идентичности агента превысила время ожидания", "status.agent_disappeared": "агент исчез до отправки", "status.identity_changed": "идентичность агента изменилась до отправки", "status.send_timeout": "отправка превысила время ожидания", "status.send_failed": "не удалось отправить агенту %{agent} (%{pane}): %{detail}", "status.invalid_batch": "недопустимый пакет Herdr"
@@ -237,6 +247,7 @@
     "status.sent": "ส่งส่วนที่เลือกไปยัง Herdr แล้ว",
     "status.sent_lines": "Herdr: ส่งบรรทัด %{start}-%{end} ไปยัง %{agent} (%{pane}) แล้ว",
     "picker.agent": "ส่งให้เอเจนต์ Herdr:",
+    "picker.workspace_context": "บริบทพื้นที่ทำงาน",
     "prompt.compose_submit": "ส่ง",
     "prompt.compose_cancel": "ยกเลิก",
     "status.no_active_buffer": "ไม่มีบัฟเฟอร์ที่ใช้งานอยู่", "status.no_buffer_info": "ไม่มีข้อมูลบัฟเฟอร์", "status.virtual_buffer": "ไม่รองรับบัฟเฟอร์เสมือน", "status.terminal_buffer": "ไม่รองรับบัฟเฟอร์เทอร์มินัล", "status.unnamed_buffer": "ไม่รองรับบัฟเฟอร์ที่ไม่มีชื่อ", "status.unindexed_buffer": "ยังไม่ได้จัดทำดัชนีบัฟเฟอร์ (ไม่ทราบจำนวนบรรทัด)", "status.no_cursor": "ไม่มีเคอร์เซอร์ในบัฟเฟอร์ที่ใช้งานอยู่", "status.no_selection": "ไม่มีส่วนที่เลือก (เลือกช่วงที่ไม่ว่าง)", "status.selection_past_end": "ส่วนที่เลือกเกินท้ายบัฟเฟอร์", "status.selection_too_large": "ส่วนที่เลือกมี %{bytes} ไบต์ (สูงสุด %{max})", "status.payload_too_large_bytes": "เพย์โหลดมี %{bytes} ไบต์ (สูงสุด %{max} ไบต์)", "status.payload_too_large": "เพย์โหลดใหญ่เกินไป (สูงสุด %{max} ไบต์)", "status.no_agents": "ไม่มีเอเจนต์ที่กำลังทำงาน", "status.no_match": "ไม่พบเอเจนต์ใน %{root}", "status.duplicate_identity": "เอเจนต์ %{count} รายมีข้อมูลระบุตัวตนซ้ำกัน", "status.cli_timeout": "คำสั่ง Herdr %{command} หมดเวลา", "status.cli_failed": "คำสั่ง Herdr %{command} ล้มเหลว (รหัส %{exit})%{detail}", "status.identity_timeout": "ตรวจสอบข้อมูลระบุตัวตนเอเจนต์หมดเวลา", "status.agent_disappeared": "เอเจนต์หายไปก่อนส่ง", "status.identity_changed": "ข้อมูลระบุตัวตนเอเจนต์เปลี่ยนก่อนส่ง", "status.send_timeout": "ส่งหมดเวลา", "status.send_failed": "ส่งไปยัง %{agent} (%{pane}) ไม่สำเร็จ: %{detail}", "status.invalid_batch": "ชุดข้อมูล Herdr ไม่ถูกต้อง"
@@ -253,6 +264,7 @@
     "status.sent": "Виділення надіслано до Herdr",
     "status.sent_lines": "Herdr: рядки %{start}-%{end} надіслано агенту %{agent} (%{pane})",
     "picker.agent": "Надіслати агенту Herdr:",
+    "picker.workspace_context": "контекст робочого простору",
     "prompt.compose_submit": "Надіслати",
     "prompt.compose_cancel": "скасувати",
     "status.no_active_buffer": "немає активного буфера", "status.no_buffer_info": "немає інформації про буфер", "status.virtual_buffer": "віртуальні буфери не підтримуються", "status.terminal_buffer": "термінальні буфери не підтримуються", "status.unnamed_buffer": "безіменні буфери не підтримуються", "status.unindexed_buffer": "буфер не індексовано (кількість рядків невідома)", "status.no_cursor": "в активному буфері немає курсора", "status.no_selection": "немає виділення (виберіть непорожній діапазон)", "status.selection_past_end": "виділення виходить за межі буфера", "status.selection_too_large": "виділення має %{bytes} байт (максимум %{max})", "status.payload_too_large_bytes": "дані мають %{bytes} байт (максимум %{max} байт)", "status.payload_too_large": "дані завеликі (максимум %{max} байт)", "status.no_agents": "немає запущених агентів", "status.no_match": "у %{root} агента не знайдено", "status.duplicate_identity": "%{count} агентів мають дубльовану ідентичність", "status.cli_timeout": "команда Herdr %{command} перевищила час очікування", "status.cli_failed": "команда Herdr %{command} завершилася помилкою (код %{exit})%{detail}", "status.identity_timeout": "перевірка ідентичності агента перевищила час очікування", "status.agent_disappeared": "агент зник до надсилання", "status.identity_changed": "ідентичність агента змінилася до надсилання", "status.send_timeout": "надсилання перевищило час очікування", "status.send_failed": "не вдалося надіслати агенту %{agent} (%{pane}): %{detail}", "status.invalid_batch": "неприпустимий пакет Herdr"
@@ -269,6 +281,7 @@
     "status.sent": "Đã gửi phần chọn tới Herdr",
     "status.sent_lines": "Herdr: đã gửi các dòng %{start}-%{end} tới %{agent} (%{pane})",
     "picker.agent": "Gửi tới tác nhân Herdr:",
+    "picker.workspace_context": "ngữ cảnh không gian làm việc",
     "prompt.compose_submit": "Gửi",
     "prompt.compose_cancel": "hủy",
     "status.no_active_buffer": "không có bộ đệm đang hoạt động", "status.no_buffer_info": "không có thông tin bộ đệm", "status.virtual_buffer": "không hỗ trợ bộ đệm ảo", "status.terminal_buffer": "không hỗ trợ bộ đệm terminal", "status.unnamed_buffer": "không hỗ trợ bộ đệm không tên", "status.unindexed_buffer": "bộ đệm chưa được lập chỉ mục (không biết số dòng)", "status.no_cursor": "không có con trỏ trong bộ đệm đang hoạt động", "status.no_selection": "chưa chọn (hãy chọn một phạm vi không rỗng)", "status.selection_past_end": "vùng chọn vượt quá cuối bộ đệm", "status.selection_too_large": "vùng chọn có %{bytes} byte (tối đa %{max})", "status.payload_too_large_bytes": "payload có %{bytes} byte (tối đa %{max} byte)", "status.payload_too_large": "payload quá lớn (tối đa %{max} byte)", "status.no_agents": "không có tác tử đang chạy", "status.no_match": "không tìm thấy tác tử trong %{root}", "status.duplicate_identity": "%{count} tác tử có danh tính trùng lặp", "status.cli_timeout": "lệnh Herdr %{command} đã hết thời gian", "status.cli_failed": "lệnh Herdr %{command} thất bại (mã %{exit})%{detail}", "status.identity_timeout": "kiểm tra danh tính tác tử đã hết thời gian", "status.agent_disappeared": "tác tử biến mất trước khi gửi", "status.identity_changed": "danh tính tác tử thay đổi trước khi gửi", "status.send_timeout": "gửi đã hết thời gian", "status.send_failed": "gửi tới %{agent} (%{pane}) thất bại: %{detail}", "status.invalid_batch": "gói Herdr không hợp lệ"
@@ -285,6 +298,7 @@
     "status.sent": "已发送选中内容到 Herdr",
     "status.sent_lines": "Herdr：已将第 %{start}-%{end} 行发送到 %{agent} (%{pane})",
     "picker.agent": "发送到 Herdr Agent：",
+    "picker.workspace_context": "工作区上下文",
     "prompt.compose_submit": "发送",
     "prompt.compose_cancel": "取消",
     "status.no_active_buffer": "没有活动缓冲区", "status.no_buffer_info": "没有缓冲区信息", "status.virtual_buffer": "不支持虚拟缓冲区", "status.terminal_buffer": "不支持终端缓冲区", "status.unnamed_buffer": "不支持未命名缓冲区", "status.unindexed_buffer": "缓冲区未建立索引（行数未知）", "status.no_cursor": "活动缓冲区中没有光标", "status.no_selection": "没有选择内容（请选择非空范围）", "status.selection_past_end": "选择内容超出缓冲区末尾", "status.selection_too_large": "选择内容为 %{bytes} 字节（上限 %{max}）", "status.payload_too_large_bytes": "负载为 %{bytes} 字节（上限 %{max} 字节）", "status.payload_too_large": "负载过大（上限 %{max} 字节）", "status.no_agents": "没有正在运行的代理", "status.no_match": "在 %{root} 中未找到代理", "status.duplicate_identity": "%{count} 个代理存在重复身份", "status.cli_timeout": "Herdr 命令 %{command} 超时", "status.cli_failed": "Herdr 命令 %{command} 失败（退出 %{exit}）%{detail}", "status.identity_timeout": "代理身份检查超时", "status.agent_disappeared": "代理在发送前消失", "status.identity_changed": "代理身份在发送前发生变化", "status.send_timeout": "发送超时", "status.send_failed": "向 %{agent} (%{pane}) 发送失败：%{detail}", "status.invalid_batch": "无效的 Herdr 批次"
