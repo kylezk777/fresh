@@ -43,6 +43,7 @@ pub mod git_log_split_tab_focus;
 pub mod git_statusbar;
 pub mod goto_with_selection;
 pub mod gutter;
+pub mod herdr_context;
 pub mod init_script;
 pub mod language_pack;
 pub mod live_diff;

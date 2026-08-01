@@ -54,6 +54,7 @@
     "gdscript-lsp.ts",
     "gleam-lsp.ts",
     "goto_with_selection.ts",
+    "herdr_context.ts",
     "go-lsp.ts",
     "graphql-lsp.ts",
     "haskell-lsp.ts",

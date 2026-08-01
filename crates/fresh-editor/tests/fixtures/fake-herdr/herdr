@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+#
+# Fake `herdr` for Phase-1 herdr_context plugin tests — never talks to a real
+# tmux pane. The plugin resolves `herdr` from `$HERDR_BIN_PATH` (set to this
+# script's absolute path by the tests) and passes `editor.getCwd()` as the
+# spawn cwd, so this shim locates its per-test scenario by reading
+# `herdr_scenario.json` from its own working directory.
+#
+# Every invocation is appended (one argv per line, NUL-free) to `herdr_calls.log`
+# in the cwd, so the test asserts the exact argv without touching a real pane.
+#
+# Subcommands handled:
+#   agent list                 -> stdout: canned `agent list` JSON (or [])
+#   worktree list --json       -> stdout: canned `worktree list` JSON (or {})
+#   agent get PANE             -> stdout: canned `agent_get` JSON, or the
+#                                  first agent from `agent_list`
+#   pane send-text PANE TEXT   -> record argv, exit 0 (no-op, no Enter)
+#   *                          -> record argv, exit 0
+#
+# Scenario file (`herdr_scenario.json` in cwd), all optional:
+#   { "agent_list":    <string emitted verbatim for `agent list`>,
+#     "worktree_list": <string emitted verbatim for `worktree list --json`>,
+#     "agent_get":     <string emitted verbatim for `agent get PANE`>,
+#     "send_exit":     <int exit code for `pane send-text`; default 0>,
+#     "send_stderr":   <string written to stderr on `pane send-text`> }
+#
+set -euo pipefail
+
+cwd="$(pwd)"
+log="$cwd/herdr_calls.log"
+scenario="$cwd/herdr_scenario.json"
+
+# Record argv ATOMICALLY: concurrent invocations (the plugin issues `agent
+# list` and `worktree list --json` via Promise.all) must not interleave. Each
+# invocation appends ONE JSON line (its argv as a JSON array) in a single
+# write() syscall to an O_APPEND fd — atomic regardless of payload size. The
+# payload (an argv element) may contain newlines; json.dumps escapes them, so
+# each invocation is exactly one line. Falls back to a single-printf NUL record
+# when python3 is unavailable (best-effort; the test env always has python3).
+if command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import os,sys,json
+fd=os.open(sys.argv[1],os.O_WRONLY|os.O_APPEND|os.O_CREAT,0o644)
+os.write(fd,(json.dumps(sys.argv[2:])+"\n").encode())
+os.close(fd)' "$log" "$@" 2>/dev/null || true
+else
+  printf '%s\0' "$@" "" >>"$log" 2>/dev/null || true
+fi
+
+subcmd="${1:-}"
+
+emit_scenario_field() {
+  local key="$1" default="$2"
+  if [ -f "$scenario" ]; then
+    # Prefer python3 if available (robust JSON), else a sed fallback that grabs
+    # a top-level string value. Tests always write valid scenario JSON.
+    if command -v python3 >/dev/null 2>&1; then
+      python3 - "$scenario" "$key" <<'PY' 2>/dev/null || printf '%s' "$default"
+import json, sys
+try:
+    o = json.load(open(sys.argv[1]))
+    v = o.get(sys.argv[2])
+    if v is None:
+        print(sys.argv[3] if len(sys.argv) > 3 else "", end="")
+    else:
+        print(v, end="")
+except Exception:
+    print(sys.argv[3] if len(sys.argv) > 3 else "", end="")
+PY
+    else
+      awk -v k="\"$key\"" '
+        { if (match($0, "\""k"\"[ \t]*:[ \t]*\"")) {
+            s=substr($0, RSTART+RLENGTH); n=index(s,"\"");
+            if (n>0) { printf "%s", substr(s,1,n-1); exit }
+          }
+        }' "$scenario" 2>/dev/null || printf '%s' "$default"
+    fi
+  else
+    printf '%s' "$default"
+  fi
+}
+
+case "$subcmd" in
+  agent)
+    if [ "${2:-}" = "get" ]; then
+      if [ -f "$scenario" ] && command -v python3 >/dev/null 2>&1; then
+        python3 - "$scenario" "${3:-}" <<'PY' 2>/dev/null || true
+import json, sys
+o = json.load(open(sys.argv[1]))
+if o.get("agent_get") is not None:
+    print(o["agent_get"], end="")
+else:
+    agents = json.loads(o.get("agent_list", '{"result":{"agents":[]}}'))
+    values = agents.get("result", {}).get("agents", [])
+    wanted = next((a for a in values if a.get("pane_id") == sys.argv[2]), None)
+    print(json.dumps({"id": 3, "result": {"agent": wanted}}), end="")
+PY
+      else
+        emit_scenario_field "agent_get" '{"id":3,"result":{"agent":null}}'
+      fi
+    else
+      # `agent list` — emit canned JSON (no --json flag for this subcommand).
+      emit_scenario_field "agent_list" '{"id":1,"result":{"agents":[]}}'
+    fi
+    ;;
+  worktree)
+    # `worktree list --json` — emit canned JSON.
+    emit_scenario_field "worktree_list" '{"id":1,"result":{"worktrees":[]}}'
+    ;;
+  pane)
+    # `pane send-text PANE TEXT` — no-op (literal injection, no Enter).
+    code="$(emit_scenario_field send_exit 0)"
+    err="$(emit_scenario_field send_stderr "")"
+    if [ -n "$err" ]; then printf '%s\n' "$err" >&2; fi
+    exit "${code:-0}"
+    ;;
+  *)
+    exit 0
+    ;;
+esac
