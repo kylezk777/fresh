@@ -45,6 +45,24 @@ interface ReviewComment {
   };
 }
 
+interface HerdrContextBatchItem {
+  file: string;
+  startLine?: number;
+  endLine?: number;
+  version?: string;
+  lineContent?: string;
+  comment: string;
+}
+
+interface HerdrContextApi {
+  sendBatch(batch: {
+    root: string;
+    range?: string;
+    note?: string;
+    items: HerdrContextBatchItem[];
+  }): Promise<{ ok: boolean; error?: string }>;
+}
+
 /**
  * A diff hunk (block of changes)
  */
@@ -5194,6 +5212,69 @@ async function review_edit_note() {
 }
 registerHandler("review_edit_note", review_edit_note);
 
+interface ReviewSendSnapshot {
+    comments: Array<{ id: string; timestamp: string }>;
+    note: string;
+}
+
+function reviewBatchSnapshot(): ReviewSendSnapshot {
+    return {
+        comments: state.comments.map(c => ({ id: c.id, timestamp: c.timestamp })),
+        note: state.note,
+    };
+}
+
+async function review_send_to_herdr(): Promise<void> {
+    if (!state.repo) {
+        editor.setStatus(editor.t("status.not_git_repo") || "Not in a git repository");
+        return;
+    }
+    if (state.comments.length === 0 && !state.note) {
+        editor.setStatus(editor.t("status.no_comments") || "No comments");
+        return;
+    }
+    const api = editor.getPluginApi("herdr-context") as HerdrContextApi | null;
+    if (!api || typeof api.sendBatch !== "function") {
+        editor.setStatus(editor.t("status.herdr_unavailable") || "Herdr Context is unavailable");
+        return;
+    }
+    const snapshot = reviewBatchSnapshot();
+    const items: HerdrContextBatchItem[] = [];
+    for (const file of state.files) {
+        for (const comment of state.comments.filter(c => c.file === file.path)) {
+            items.push({
+                file: comment.file,
+                startLine: comment.selection?.start_line ?? comment.new_line ?? comment.old_line,
+                endLine: comment.selection?.end_line ?? comment.new_line ?? comment.old_line,
+                version: comment.selection?.version ?? comment.line_type,
+                lineContent: comment.line_content,
+                comment: comment.text,
+            });
+        }
+    }
+    const result = await api.sendBatch({
+        root: state.repo.root,
+        range: state.range?.label ?? "working tree review",
+        note: state.note || undefined,
+        items,
+    });
+    if (!result.ok) {
+        editor.setStatus(`${editor.t("status.herdr_send_failed") || "Herdr send failed"}: ${result.error ?? "unknown error"}`);
+        return;
+    }
+    state.comments = state.comments.filter(comment => {
+        const sent = snapshot.comments.find(s => s.id === comment.id);
+        return sent !== undefined && sent.timestamp === comment.timestamp ? false : true;
+    });
+    if (state.note === snapshot.note) state.note = "";
+    persistReview();
+    updateMagitDisplay();
+    editor.setStatus(editor.t("status.herdr_sent") || "Review sent to Herdr");
+}
+registerHandler("review_send_to_herdr", () => {
+    void review_send_to_herdr().catch(e => editor.setStatus(`Herdr: ${String(e)}`));
+});
+
 
 
 async function review_export_session() {
@@ -6527,6 +6608,7 @@ editor.registerCommand("%cmd.side_by_side_diff", "%cmd.side_by_side_diff_desc", 
 // Review Comment Commands
 editor.registerCommand("%cmd.add_comment", "%cmd.add_comment_desc", "review_add_comment", "review-mode");
 editor.registerCommand("%cmd.edit_note", "%cmd.edit_note_desc", "review_edit_note", "review-mode");
+editor.registerCommand("%cmd.send_herdr", "%cmd.send_herdr_desc", "review_send_to_herdr", "review-mode");
 editor.registerCommand("%cmd.export_markdown", "%cmd.export_markdown_desc", "review_export_session", "review-mode");
 editor.registerCommand("%cmd.export_json", "%cmd.export_json_desc", "review_export_json", "review-mode");
 
@@ -6621,6 +6703,7 @@ editor.defineMode("review-mode", [
     // Comments
     ["c", "review_add_comment"],
     ["N", "review_edit_note"],
+    ["M-s", "review_send_to_herdr"],
     ["x", "review_delete_comment"],
     // Close & export
     ["q", "close"],
