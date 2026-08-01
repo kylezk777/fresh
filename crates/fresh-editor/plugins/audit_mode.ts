@@ -1,6 +1,7 @@
 /// <reference path="./lib/fresh.d.ts" />
 /// <reference path="./lib/types.ts" />
 /// <reference path="./lib/virtual-buffer-factory.ts" />
+import type { HerdrBatchItem, HerdrContextApi } from "fresh:plugin/herdr_context";
 
 // Review Diff Plugin
 // Magit-style split-panel UI for reviewing and staging code changes.
@@ -43,24 +44,6 @@ interface ReviewComment {
     end_line: number;         // End line in file
     version: 'old' | 'new';   // Which file version
   };
-}
-
-interface HerdrContextBatchItem {
-  file: string;
-  startLine?: number;
-  endLine?: number;
-  version?: string;
-  lineContent?: string;
-  comment: string;
-}
-
-interface HerdrContextApi {
-  sendBatch(batch: {
-    root: string;
-    range?: string;
-    note?: string;
-    items: HerdrContextBatchItem[];
-  }): Promise<{ ok: boolean; error?: string }>;
 }
 
 /**
@@ -5212,18 +5195,6 @@ async function review_edit_note() {
 }
 registerHandler("review_edit_note", review_edit_note);
 
-interface ReviewSendSnapshot {
-    comments: Array<{ id: string; timestamp: string }>;
-    note: string;
-}
-
-function reviewBatchSnapshot(): ReviewSendSnapshot {
-    return {
-        comments: state.comments.map(c => ({ id: c.id, timestamp: c.timestamp })),
-        note: state.note,
-    };
-}
-
 async function review_send_to_herdr(): Promise<void> {
     if (!state.repo) {
         editor.setStatus(editor.t("status.not_git_repo") || "Not in a git repository");
@@ -5233,25 +5204,33 @@ async function review_send_to_herdr(): Promise<void> {
         editor.setStatus(editor.t("status.no_comments") || "No comments");
         return;
     }
-    const api = editor.getPluginApi("herdr-context") as HerdrContextApi | null;
+    const api = editor.getPluginApi("herdr-context");
     if (!api || typeof api.sendBatch !== "function") {
         editor.setStatus(editor.t("status.herdr_unavailable") || "Herdr Context is unavailable");
         return;
     }
-    const snapshot = reviewBatchSnapshot();
-    const items: HerdrContextBatchItem[] = [];
-    for (const file of state.files) {
-        for (const comment of state.comments.filter(c => c.file === file.path)) {
-            items.push({
-                file: comment.file,
-                startLine: comment.selection?.start_line ?? comment.new_line ?? comment.old_line,
-                endLine: comment.selection?.end_line ?? comment.new_line ?? comment.old_line,
-                version: comment.selection?.version ?? comment.line_type,
-                lineContent: comment.line_content,
-                comment: comment.text,
-            });
-        }
-    }
+    // Snapshot exactly what the panel orders and what the adapter will send.
+    // Comments whose file is no longer in the current diff are not sent and
+    // must not be consumed by a successful send.
+    const sendableFiles = new Set(state.files.map(file => file.path));
+    const orderedComments = commentsInPanelOrder().filter(comment =>
+        sendableFiles.has(comment.file),
+    );
+    const snapshot = {
+        comments: orderedComments.map(comment => ({
+            id: comment.id,
+            timestamp: comment.timestamp,
+        })),
+        note: state.note,
+    };
+    const items: HerdrBatchItem[] = orderedComments.map(comment => ({
+        file: comment.file,
+        startLine: comment.selection?.start_line ?? comment.new_line ?? comment.old_line,
+        endLine: comment.selection?.end_line ?? comment.new_line ?? comment.old_line,
+        version: comment.selection?.version ?? comment.line_type,
+        lineContent: comment.line_content,
+        comment: comment.text,
+    }));
     const result = await api.sendBatch({
         root: state.repo.root,
         range: state.range?.label ?? "working tree review",
@@ -6703,7 +6682,10 @@ editor.defineMode("review-mode", [
     // Comments
     ["c", "review_add_comment"],
     ["N", "review_edit_note"],
-    ["M-s", "review_send_to_herdr"],
+    // Lowercase Alt+s is the Selection menu mnemonic. Use the distinct
+    // uppercase Alt+S chord so the review action remains reachable without
+    // stealing plain s/S stage bindings.
+    ["M-S", "review_send_to_herdr"],
     ["x", "review_delete_comment"],
     // Close & export
     ["q", "close"],

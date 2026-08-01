@@ -99,6 +99,30 @@ interface MouseClickHookArgs {
 * registry entry automatically.
 */
 interface FreshPluginRegistry {}
+
+/** Type surface for the virtual dependency imported by audit_mode.ts. */
+declare module "fresh:plugin/herdr_context" {
+	export interface HerdrBatchItem {
+		file: string;
+		startLine?: number;
+		endLine?: number;
+		version?: string;
+		lineContent?: string;
+		comment: string;
+	}
+	export interface HerdrContextApi {
+		sendBatch(batch: {
+			root: string;
+			range?: string;
+			note?: string;
+			items: HerdrBatchItem[];
+		}): Promise<{ ok: boolean; error?: string }>;
+	}
+}
+
+interface FreshPluginRegistry {
+	"herdr-context": import("fresh:plugin/herdr_context").HerdrContextApi;
+}
 type TextPropertyEntry = {
 	/**
 	* Text content for this entry

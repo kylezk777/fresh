@@ -7,12 +7,112 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
 use fresh::input::keybindings::Action::PluginAction;
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+static HERDR_AUDIT_ENV_LOCK: Mutex<()> = Mutex::new(());
+
+fn fake_herdr_bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-herdr/herdr")
+}
+
+struct HerdrEnvGuard {
+    key: &'static str,
+    old: Option<String>,
+}
+
+impl HerdrEnvGuard {
+    fn set(key: &'static str, value: &str) -> Self {
+        let old = std::env::var(key).ok();
+        std::env::set_var(key, value);
+        Self { key, old }
+    }
+}
+
+impl Drop for HerdrEnvGuard {
+    fn drop(&mut self) {
+        match &self.old {
+            Some(value) => std::env::set_var(self.key, value),
+            None => std::env::remove_var(self.key),
+        }
+    }
+}
+
+fn json_string_literal(value: &str) -> String {
+    serde_json::to_string(value).unwrap()
+}
+
+fn write_audit_herdr_scenario(root: &Path, agent: &str, send_exit: i32) {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let agents = format!(
+        r#"{{"id":2,"result":{{"agents":[{{"pane_id":"wC:audit","agent":"{agent}","cwd":"{root}","workspace_id":"ws-audit"}}]}}}}"#,
+        root = root.display(),
+    );
+    let worktrees = format!(
+        r#"{{"id":1,"result":{{"worktrees":[{{"path":"{root}","open_workspace_id":"ws-audit"}}]}}}}"#,
+        root = root.display(),
+    );
+    let scenario = format!(
+        r#"{{"agent_list":{agents},"worktree_list":{worktrees},"send_exit":{send_exit}}}"#,
+        agents = json_string_literal(&agents),
+        worktrees = json_string_literal(&worktrees),
+    );
+    fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
+}
+
+fn write_audit_herdr_scenario_with_send_delay(
+    root: &Path,
+    agent: &str,
+    send_exit: i32,
+    delay_ms: u64,
+) {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let agents = format!(
+        r#"{{"id":2,"result":{{"agents":[{{"pane_id":"wC:audit","agent":"{agent}","cwd":"{root}","workspace_id":"ws-audit"}}]}}}}"#,
+        root = root.display(),
+    );
+    let worktrees = format!(
+        r#"{{"id":1,"result":{{"worktrees":[{{"path":"{root}","open_workspace_id":"ws-audit"}}]}}}}"#,
+        root = root.display(),
+    );
+    let scenario = format!(
+        r#"{{"agent_list":{agents},"worktree_list":{worktrees},"send_exit":{send_exit},"delay_by_command":{{"pane send-text":{delay_ms}}}}}"#,
+        agents = json_string_literal(&agents),
+        worktrees = json_string_literal(&worktrees),
+    );
+    fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
+}
+
+fn recorded_herdr_calls(root: &Path) -> Vec<Vec<String>> {
+    let raw = fs::read_to_string(root.join("herdr_calls.log")).unwrap_or_default();
+    raw.lines()
+        .filter_map(|line| serde_json::from_str::<Vec<String>>(line).ok())
+        .collect()
+}
+
+fn persisted_review_files(root: &Path) -> Vec<PathBuf> {
+    let data_dir = std::env::var_os("FRESH_DATA_DIR").map(PathBuf::from);
+    let Some(data_dir) = data_dir else {
+        return Vec::new();
+    };
+    let repo_key = root.to_string_lossy().replace('/', "_");
+    let dir = data_dir.join("audit").join(repo_key);
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 /// Helper to copy audit_mode plugin and its dependencies to the test repo
 fn setup_audit_mode_plugin(repo: &GitTestRepo) {
     let plugins_dir = repo.path.join("plugins");
     fs::create_dir_all(&plugins_dir).expect("Failed to create plugins directory");
     copy_plugin(&plugins_dir, "audit_mode");
+    copy_plugin(&plugins_dir, "herdr_context");
     copy_plugin_lib(&plugins_dir);
 }
 
@@ -2082,6 +2182,277 @@ fn open_review_diff(harness: &mut EditorTestHarness) -> String {
         .unwrap();
 
     harness.screen_to_string()
+}
+
+#[test]
+fn audit_alt_s_sends_ordered_batch_and_consumes_review_state() {
+    let _lock = HERDR_AUDIT_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let repo = GitTestRepo::new();
+    repo.setup_typical_project();
+    setup_audit_mode_plugin(&repo);
+    let _bin = HerdrEnvGuard::set("HERDR_BIN_PATH", &fake_herdr_bin().to_string_lossy());
+    let _pane = HerdrEnvGuard::set("HERDR_PANE_ID", "wC:human");
+
+    repo.git_add_all();
+    repo.git_commit("Initial commit");
+    let main_rs = repo.path.join("src/main.rs");
+    fs::write(
+        &main_rs,
+        "fn main() {\n    println!(\"changed\");\n    let answer = 42;\n}\n",
+    )
+    .unwrap();
+    write_audit_herdr_scenario(&repo.path, "claude", 0);
+
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        140,
+        40,
+        Config::default(),
+        repo.path.clone(),
+    )
+    .unwrap();
+    harness.open_file(&main_rs).unwrap();
+    harness.render().unwrap();
+    open_review_diff(&mut harness);
+
+    harness
+        .send_key(KeyCode::Char('c'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("check ordering").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("overall context").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+
+    // Lowercase Alt+s opens Fresh's Selection menu mnemonic. The requested
+    // Alt+S shortcut is the distinct uppercase chord.
+    harness
+        .send_key(KeyCode::Char('S'), KeyModifiers::ALT)
+        .unwrap();
+    harness
+        .wait_until(|_| {
+            recorded_herdr_calls(&repo.path).iter().any(|call| {
+                call.first().map(String::as_str) == Some("pane")
+                    && call.get(1).map(String::as_str) == Some("send-text")
+            })
+        })
+        .unwrap();
+
+    let calls = recorded_herdr_calls(&repo.path);
+    let send = calls
+        .iter()
+        .find(|call| call.first().map(String::as_str) == Some("pane"))
+        .expect("Alt+S must reach pane send-text");
+    assert_eq!(send[1], "send-text");
+    assert_eq!(send[2], "wC:audit");
+    let payload = &send[3];
+    assert!(payload.contains("Review: working tree review"));
+    assert!(payload.contains("Overall note: overall context"));
+    assert!(payload.contains("File: src/main.rs"));
+    assert!(payload.contains("Comment: check ordering"));
+
+    assert!(
+        !payload.contains("herdr_scenario.json"),
+        "only panel comments belong in the batch"
+    );
+}
+
+#[test]
+fn audit_failed_send_preserves_comments_and_note() {
+    let _lock = HERDR_AUDIT_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let repo = GitTestRepo::new();
+    repo.setup_typical_project();
+    setup_audit_mode_plugin(&repo);
+    let _bin = HerdrEnvGuard::set("HERDR_BIN_PATH", &fake_herdr_bin().to_string_lossy());
+    let _pane = HerdrEnvGuard::set("HERDR_PANE_ID", "wC:human");
+
+    repo.git_add_all();
+    repo.git_commit("Initial commit");
+    let main_rs = repo.path.join("src/main.rs");
+    fs::write(&main_rs, "fn main() {\n    println!(\"failed\");\n}\n").unwrap();
+    write_audit_herdr_scenario(&repo.path, "claude", 7);
+
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        140,
+        40,
+        Config::default(),
+        repo.path.clone(),
+    )
+    .unwrap();
+    harness.open_file(&main_rs).unwrap();
+    harness.render().unwrap();
+    open_review_diff(&mut harness);
+    harness
+        .send_key(KeyCode::Char('c'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("must remain").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("keep note").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('S'), KeyModifiers::ALT)
+        .unwrap();
+    harness
+        .wait_until(|_| {
+            recorded_herdr_calls(&repo.path).iter().any(|call| {
+                call.first().map(String::as_str) == Some("pane")
+                    && call.get(1).map(String::as_str) == Some("send-text")
+            })
+        })
+        .unwrap();
+    let screen = harness.screen_to_string();
+    assert!(
+        screen.contains("must remain"),
+        "failed send must retain comment"
+    );
+    // The note is stored in review state, not rendered in the comments rail.
+    // Reopen its editor to verify the failed send retained the exact value.
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    assert!(
+        harness.screen_to_string().contains("keep note"),
+        "failed send must retain note",
+    );
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+}
+
+#[test]
+fn audit_success_consumes_only_unchanged_snapshot_items_and_note() {
+    let _lock = HERDR_AUDIT_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let repo = GitTestRepo::new();
+    repo.setup_typical_project();
+    setup_audit_mode_plugin(&repo);
+    let _bin = HerdrEnvGuard::set("HERDR_BIN_PATH", &fake_herdr_bin().to_string_lossy());
+    let _pane = HerdrEnvGuard::set("HERDR_PANE_ID", "wC:human");
+
+    repo.git_add_all();
+    repo.git_commit("Initial commit");
+    let main_rs = repo.path.join("src/main.rs");
+    fs::write(&main_rs, "fn main() {\n    println!(\"changed\");\n}\n").unwrap();
+    write_audit_herdr_scenario_with_send_delay(&repo.path, "claude", 0, 300);
+
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        140,
+        40,
+        Config::default(),
+        repo.path.clone(),
+    )
+    .unwrap();
+    harness.open_file(&main_rs).unwrap();
+    harness.render().unwrap();
+    open_review_diff(&mut harness);
+
+    harness
+        .send_key(KeyCode::Char('c'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("original comment").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("original note").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+
+    harness
+        .send_key(KeyCode::Char('S'), KeyModifiers::ALT)
+        .unwrap();
+    // Let the async send reach the delayed pane invocation before editing.
+    // The fake records the invocation only after its configured delay, so a
+    // short wall-clock wait is intentional here; the editor remains usable
+    // while the plugin awaits the child process.
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    harness
+        .send_key(KeyCode::Char('c'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness
+        .send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("updated comment").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness
+        .send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("updated note").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+
+    harness
+        .wait_until(|_| {
+            recorded_herdr_calls(&repo.path).iter().any(|call| {
+                call.first().map(String::as_str) == Some("pane")
+                    && call.get(1).map(String::as_str) == Some("send-text")
+            })
+        })
+        .unwrap();
+    let send = recorded_herdr_calls(&repo.path)
+        .into_iter()
+        .find(|call| call.first().map(String::as_str) == Some("pane"))
+        .expect("delayed send must be recorded");
+    assert!(send[3].contains("original comment"));
+    assert!(send[3].contains("original note"));
+    let screen = harness.screen_to_string();
+    assert!(
+        screen.contains("updated comment"),
+        "changed comment was consumed"
+    );
+    // The note is not rendered in the comments rail. Reopen its editor after
+    // the send; the initial value proves the changed note survived the
+    // snapshot cleanup and persistence refresh.
+    harness
+        .send_key(KeyCode::Char('N'), KeyModifiers::SHIFT)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    assert!(
+        harness.screen_to_string().contains("updated note"),
+        "changed note was consumed"
+    );
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
 }
 
 /// Test that j/k delegate to native cursor motion in the unified-stream

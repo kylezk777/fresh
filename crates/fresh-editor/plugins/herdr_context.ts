@@ -382,7 +382,12 @@ async function spawnTimed(args: string[], root: string): Promise<TimedResult> {
   });
   const timeout = editor.delay(timeoutMs()).then(async () => {
     if (settled) return { timedOut: false } as const;
-    await handle.kill();
+    try {
+      await handle.kill();
+    } catch {
+      // The host may have already completed the process between the race
+      // check and kill; the timeout result remains authoritative.
+    }
     return { timedOut: true } as const;
   });
   const result = await Promise.race([processResult, timeout]);
@@ -754,7 +759,42 @@ async function herdrSendSelectionAsync(): Promise<void> {
   );
 }
 
-interface SelectionDraft { root: string; identity: string; text: string; }
+interface SelectionDraft {
+  root: string;
+  identity: string;
+  text: string;
+  updatedAt: number;
+}
+
+const MAX_DRAFTS = 16;
+
+function readDrafts(): SelectionDraft[] {
+  const saved = editor.getWindowState("herdr_context_drafts");
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((draft): draft is SelectionDraft =>
+    !!draft && typeof draft === "object" &&
+    typeof draft.root === "string" && typeof draft.identity === "string" &&
+    typeof draft.text === "string" && typeof draft.updatedAt === "number"
+  );
+}
+
+function writeDraft(root: string, identity: string, text: string): void {
+  const drafts = readDrafts().filter(
+    draft => !(draft.root === root && draft.identity === identity),
+  );
+  drafts.push({ root, identity, text, updatedAt: Date.now() });
+  drafts.sort((a, b) => a.updatedAt - b.updatedAt);
+  editor.setWindowState("herdr_context_drafts", drafts.slice(-MAX_DRAFTS));
+}
+
+function removeDraft(root: string, identity: string): void {
+  editor.setWindowState(
+    "herdr_context_drafts",
+    readDrafts().filter(
+      draft => !(draft.root === root && draft.identity === identity),
+    ),
+  );
+}
 
 function selectionIdentity(sel: Selection): string {
   return `${sel.path}\0${sel.startLine}\0${sel.endLine}\0${sel.text}`;
@@ -768,17 +808,27 @@ async function herdrComposeSelectionAsync(): Promise<void> {
   }
   const root = editor.getCwd();
   const identity = selectionIdentity(captured);
-  const saved = editor.getWindowState("herdr_context_draft") as SelectionDraft | null;
-  const initial = saved && saved.root === root && saved.identity === identity ? saved.text : "";
+  const saved = readDrafts().find(
+    draft => draft.root === root && draft.identity === identity,
+  );
+  const initial = saved?.text ?? "";
   const panel = new FloatingWidgetPanel();
   let value = initial;
   let finished = false;
+  const widgetHandler = "herdr_context_composer_widget_event";
+  let handlerRegistered = false;
+  const unregister = (): void => {
+    if (!handlerRegistered) return;
+    editor.off("widget_event", widgetHandler);
+    handlerRegistered = false;
+  };
   const finish = async (comment: string | null): Promise<void> => {
     if (finished) return;
     finished = true;
+    unregister();
     panel.unmount();
     if (comment === null) return;
-    editor.setWindowState("herdr_context_draft", { root, identity, text: comment });
+    writeDraft(root, identity, comment);
     const built = buildPayload(captured, comment);
     if (!built.ok) {
       editor.setStatus(`Herdr: ${built.error}`);
@@ -786,7 +836,7 @@ async function herdrComposeSelectionAsync(): Promise<void> {
     }
     const result = await sendPayload(root, built.payload);
     if (result.ok) {
-      editor.setWindowState("herdr_context_draft", null);
+      removeDraft(root, identity);
       editor.setStatus(editor.t("status.sent") || "Herdr selection sent");
     } else {
       editor.setStatus(`Herdr: ${result.error ?? "send failed"}`);
@@ -795,20 +845,38 @@ async function herdrComposeSelectionAsync(): Promise<void> {
   const render = () => col(
     textArea({ value, rows: 7, fullWidth: true, focused: true, key: "comment" }),
     button(editor.t("prompt.compose_submit") || "Send", { key: "send", intent: "primary" }),
-    hintBar([{ key: "Tab", label: editor.t("prompt.compose_submit") || "send" }, { key: "Esc", label: editor.t("prompt.compose_cancel") || "cancel" }]),
+    hintBar([{ keys: "Tab", label: editor.t("prompt.compose_submit") || "send" }, { keys: "Esc", label: editor.t("prompt.compose_cancel") || "cancel" }]),
   );
-  editor.on("widget_event", (event) => {
+  registerHandler(widgetHandler, (event: {
+    panel_id: number;
+    widget_key: string;
+    event_type: string;
+    payload?: { value?: unknown };
+  }) => {
     if (event.panel_id !== panel.id()) return;
-    if (event.widget_key === "comment" && event.event_type === "change" && typeof event.payload.value === "string") {
+    if (event.widget_key === "comment" && event.event_type === "change" && typeof event.payload?.value === "string") {
       value = event.payload.value;
-      editor.setWindowState("herdr_context_draft", { root, identity, text: value });
+      writeDraft(root, identity, value);
       return;
     }
     if ((event.widget_key === "send" && event.event_type === "activate") || event.event_type === "cancel") {
       void finish(event.event_type === "cancel" ? null : value);
     }
   });
-  panel.mount(render(), { widthPct: 76, heightPct: 48, title: editor.t("prompt.compose") || "Compose comment", closable: true });
+  handlerRegistered = true;
+  editor.on("widget_event", widgetHandler);
+  try {
+    panel.mount(render(), {
+      widthPct: 76,
+      heightPct: 48,
+      title: editor.t("prompt.compose") || "Compose comment",
+      closable: true,
+    });
+  } catch (error) {
+    unregister();
+    panel.unmount();
+    throw error;
+  }
 }
 registerHandler("herdr_compose_selection", () => {
   void herdrComposeSelectionAsync().catch(e => editor.setStatus(`Herdr: ${errMsg(e)}`));
@@ -838,6 +906,12 @@ export interface HerdrBatch {
 
 export interface HerdrContextApi {
   sendBatch(batch: HerdrBatch): Promise<{ ok: boolean; error?: string }>;
+}
+
+declare global {
+  interface FreshPluginRegistry {
+    "herdr-context": HerdrContextApi;
+  }
 }
 
 async function sendBatch(batch: HerdrBatch): Promise<{ ok: boolean; error?: string }> {

@@ -121,9 +121,7 @@ impl Env {
         // Acquire the process-wide lock BEFORE touching env vars; it stays held
         // for the whole test (returned in `Env`) so concurrent herdr_context
         // tests can't race our `set_var`/`var` or be polluted by our restore.
-        let _lock = HERDR_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let _lock = HERDR_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
         let tmp = TempDir::new().unwrap();
         let raw = tmp.path().join("project");
@@ -156,7 +154,14 @@ impl Env {
 
         write_scenario(&root, agent_list, worktree_list);
 
-        Self { _tmp: tmp, root, _bin, _timeout, _pane, _lock }
+        Self {
+            _tmp: tmp,
+            root,
+            _bin,
+            _timeout,
+            _pane,
+            _lock,
+        }
     }
 
     fn harness(&self) -> EditorTestHarness {
@@ -254,6 +259,12 @@ fn recorded_argv(root: &Path) -> Vec<Vec<String>> {
     group_calls(&fs::read(&log).unwrap())
 }
 
+fn wait_for_call_count(harness: &mut EditorTestHarness, root: &Path, count: usize) {
+    harness
+        .wait_until(|_| recorded_argv(root).len() >= count)
+        .unwrap();
+}
+
 /// Open a file with `n` numbered lines and let the plugin settle.
 fn open_numbered_file(harness: &mut EditorTestHarness, root: &Path, n: usize) {
     let path = root.join("snippet.txt");
@@ -278,6 +289,19 @@ fn select_from_start(harness: &mut EditorTestHarness, count: usize) {
     harness.render().unwrap();
 }
 
+/// Select `count` characters from the start of the current file. Different
+/// counts are distinct selection identities and avoid coupling this test to
+/// the editor's visual-line/down navigation behavior.
+fn select_count(harness: &mut EditorTestHarness, count: usize) {
+    harness.send_key(KeyCode::Home, KeyModifiers::NONE).unwrap();
+    for _ in 0..count {
+        harness
+            .send_key(KeyCode::Right, KeyModifiers::SHIFT)
+            .unwrap();
+    }
+    harness.render().unwrap();
+}
+
 /// Run the plugin's command via the command palette.
 fn run_send_command(harness: &mut EditorTestHarness) {
     harness
@@ -287,7 +311,9 @@ fn run_send_command(harness: &mut EditorTestHarness) {
     harness
         .wait_until(|h| h.screen_to_string().contains("Send Selection to Agent"))
         .unwrap();
-    harness.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
     // Phase 2 adds an optional comment prompt, but rejected selections return
     // directly with a status. Wait for either state so negative tests do not
     // hang waiting for a prompt that must not exist.
@@ -300,8 +326,47 @@ fn run_send_command(harness: &mut EditorTestHarness) {
         })
         .unwrap();
     if harness.editor().is_prompting() {
-        harness.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+        harness
+            .send_key(KeyCode::Enter, KeyModifiers::NONE)
+            .unwrap();
     }
+}
+
+/// Run the quick-send command and answer its optional comment prompt.
+fn run_send_command_with_comment(harness: &mut EditorTestHarness, comment: &str) {
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("Herdr: Send Selection to Agent").unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Send Selection to Agent"))
+        .unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text(comment).unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+}
+
+fn run_compose_command(harness: &mut EditorTestHarness) {
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness
+        .type_text("Herdr: Compose and Send Selection")
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Compose and Send Selection"))
+        .unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Compose comment"))
+        .unwrap();
 }
 
 /// Wait for a status-bar message containing `needle`.
@@ -341,8 +406,10 @@ fn assert_send_argv(calls: &[Vec<String>], expected_pane: &str) {
     // The calls before identity revalidation are the read queries, in any order.
     let mut reads: Vec<Vec<String>> = calls[..calls.len() - 2].to_vec();
     reads.sort();
-    let mut expected: Vec<Vec<String>> =
-        READ_QUERIES.iter().map(|a| a.iter().map(|s| s.to_string()).collect()).collect();
+    let mut expected: Vec<Vec<String>> = READ_QUERIES
+        .iter()
+        .map(|a| a.iter().map(|s| s.to_string()).collect())
+        .collect();
     expected.sort();
     assert_eq!(reads, expected, "read queries mismatch: {calls:?}");
 }
@@ -352,8 +419,10 @@ fn assert_only_read_queries(calls: &[Vec<String>]) {
     assert_eq!(calls.len(), 2, "should query but not send: {calls:?}");
     let mut reads: Vec<Vec<String>> = calls.to_vec();
     reads.sort();
-    let mut expected: Vec<Vec<String>> =
-        READ_QUERIES.iter().map(|a| a.iter().map(|s| s.to_string()).collect()).collect();
+    let mut expected: Vec<Vec<String>> = READ_QUERIES
+        .iter()
+        .map(|a| a.iter().map(|s| s.to_string()).collect())
+        .collect();
     expected.sort();
     assert_eq!(reads, expected, "read queries mismatch: {calls:?}");
 }
@@ -376,7 +445,11 @@ fn sends_to_unique_strong_match_without_enter() {
     wait_for_status(&mut h, "Herdr: sent lines 1-1 to claude (wC:pJ)");
 
     let calls = recorded_argv(&root);
-    assert_eq!(calls.len(), 4, "agent list + worktree list + get + send: {calls:?}");
+    assert_eq!(
+        calls.len(),
+        4,
+        "agent list + worktree list + get + send: {calls:?}"
+    );
     assert_send_argv(&calls, "wC:pJ");
     let send = &calls[3];
 
@@ -513,7 +586,10 @@ fn no_selection_status_and_no_spawn() {
     wait_for_status(&mut h, "Herdr: no selection");
 
     let calls = recorded_argv(&root);
-    assert!(calls.is_empty(), "must not spawn herdr with no selection: {calls:?}");
+    assert!(
+        calls.is_empty(),
+        "must not spawn herdr with no selection: {calls:?}"
+    );
 }
 
 #[test]
@@ -533,7 +609,10 @@ fn unnamed_buffer_rejected() {
     wait_for_status(&mut h, "Herdr: unnamed buffers are not supported");
 
     let calls = recorded_argv(&root);
-    assert!(calls.is_empty(), "must not spawn herdr for unnamed buffer: {calls:?}");
+    assert!(
+        calls.is_empty(),
+        "must not spawn herdr for unnamed buffer: {calls:?}"
+    );
 }
 
 #[test]
@@ -618,9 +697,8 @@ fn send_text_nonzero_exit_failure_status() {
     let a = json_string_literal(&agents);
     let w = json_string_literal(&wt);
     let s = json_string_literal("no such pane");
-    let scenario = format!(
-        r#"{{"agent_list":{a},"worktree_list":{w},"send_exit":1,"send_stderr":{s}}}"#,
-    );
+    let scenario =
+        format!(r#"{{"agent_list":{a},"worktree_list":{w},"send_exit":1,"send_stderr":{s}}}"#,);
     fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
 
     let mut h = env.harness();
@@ -653,11 +731,16 @@ fn utf8_payload_cap_rejects_on_byte_count() {
     // wrongly PASS and send — this is exactly the bug the cap guards against.
     // The numbers below make the boundary explicit and self-checking.
     let content = "🎉".repeat(24_000);
-    assert_eq!(content.encode_utf16().count(), 48_000, "UTF-16 units under cap");
+    assert_eq!(
+        content.encode_utf16().count(),
+        48_000,
+        "UTF-16 units under cap"
+    );
     assert_eq!(content.len(), 96_000, "UTF-8 bytes over cap");
     let _f = h.load_buffer_from_text_named("big.txt", &content).unwrap();
     h.render().unwrap();
-    h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL).unwrap();
+    h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
+        .unwrap();
     h.render().unwrap();
     run_send_command(&mut h);
     wait_for_status(&mut h, "payload is");
@@ -670,7 +753,10 @@ fn utf8_payload_cap_rejects_on_byte_count() {
 
     // buildPayload rejects BEFORE any herdr query, so no spawn happened.
     let calls = recorded_argv(&root);
-    assert!(calls.is_empty(), "must not spawn herdr on payload cap: {calls:?}");
+    assert!(
+        calls.is_empty(),
+        "must not spawn herdr on payload cap: {calls:?}"
+    );
 }
 
 #[test]
@@ -772,7 +858,9 @@ fn env_guard_restores_on_drop() {
             Some("/tmp/herdr-probe-bin".to_string())
         );
         assert_eq!(
-            std::env::var("HERDR_PANE_ID").ok(), Some("wC:PROBE".to_string()));
+            std::env::var("HERDR_PANE_ID").ok(),
+            Some("wC:PROBE".to_string())
+        );
         // Guards drop here (inner scope ends): vars restored to pre-state.
     }
     assert_eq!(
@@ -785,4 +873,290 @@ fn env_guard_restores_on_drop() {
         pre_pane,
         "HERDR_PANE_ID must be restored on drop"
     );
+}
+
+#[test]
+fn comment_payload_is_sent_and_not_reused() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &agents, &wt);
+
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_send_command_with_comment(&mut h, "explain the race");
+    wait_for_call_count(&mut h, &root, 4);
+    let calls = recorded_argv(&root);
+    let first_payload = calls.last().unwrap()[3].clone();
+    assert!(first_payload.contains("Comment: explain the race"));
+
+    run_send_command(&mut h);
+    wait_for_call_count(&mut h, &root, 8);
+    let calls = recorded_argv(&root);
+    assert_eq!(calls.len(), 8, "two complete sends expected: {calls:?}");
+    assert!(!calls.last().unwrap()[3].contains("explain the race"));
+}
+
+#[test]
+fn picker_selection_and_remembered_target_reuse() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pA","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}},
+           {{"pane_id":"wC:pB","agent":"codex","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &agents, &wt);
+
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_send_command(&mut h);
+    h.wait_until(|h| h.screen_to_string().contains("claude (wC:pA)"))
+        .unwrap();
+    h.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    wait_for_status(&mut h, "codex (wC:pB)");
+    let calls_after_picker = recorded_argv(&root);
+    assert_send_argv(&calls_after_picker, "wC:pB");
+
+    run_send_command(&mut h);
+    wait_for_call_count(&mut h, &root, 8);
+    let calls = recorded_argv(&root);
+    assert_eq!(
+        calls.len(),
+        8,
+        "remembered target should skip the picker: {calls:?}"
+    );
+    assert_send_argv(&calls[4..], "wC:pB");
+}
+
+#[test]
+fn stale_remembered_target_falls_back_to_current_unique_agent() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let first = agents_json(&format!(
+        r#"{{"pane_id":"wC:pA","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}},
+           {{"pane_id":"wC:pB","agent":"codex","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &first, &wt);
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_send_command(&mut h);
+    h.wait_until(|h| h.screen_to_string().contains("claude (wC:pA)"))
+        .unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    wait_for_status(&mut h, "claude (wC:pA)");
+
+    let replacement = agents_json(&format!(
+        r#"{{"pane_id":"wC:pC","agent":"gemini","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &replacement, &wt);
+    run_send_command(&mut h);
+    wait_for_call_count(&mut h, &root, 8);
+    assert_send_argv(&recorded_argv(&root)[4..], "wC:pC");
+}
+
+#[test]
+fn identity_change_blocks_send() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    let changed = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"codex","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    let scenario = format!(
+        r#"{{"agent_list":{a},"worktree_list":{w},"agent_get":{g}}}"#,
+        a = json_string_literal(&agents),
+        w = json_string_literal(&wt),
+        g = json_string_literal(
+            &serde_json::from_str::<serde_json::Value>(&changed)
+                .unwrap()
+                .to_string()
+        ),
+    );
+    fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_send_command(&mut h);
+    wait_for_status(&mut h, "identity changed");
+    assert_eq!(
+        recorded_argv(&root).len(),
+        3,
+        "identity failure must not send"
+    );
+}
+
+#[test]
+fn comment_counts_toward_utf8_payload_cap() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &agents, &wt);
+    let mut h = env.harness();
+    let content = "a".repeat(65_000);
+    let _ = h.load_buffer_from_text_named("cap.txt", &content).unwrap();
+    h.render().unwrap();
+    h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
+        .unwrap();
+    run_send_command_with_comment(&mut h, &"b".repeat(2_000));
+    wait_for_status(&mut h, "payload is");
+    assert_eq!(
+        recorded_argv(&root).len(),
+        0,
+        "cap must reject before discovery"
+    );
+}
+
+#[test]
+fn timeout_kills_fake_herdr_and_does_not_send() {
+    let env = Env::new("", "");
+    let _timeout = EnvVarGuard::set("HERDR_TIMEOUT_MS", "20");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    let scenario = format!(
+        r#"{{"agent_list":{a},"worktree_list":{w},"delay_ms":200}}"#,
+        a = json_string_literal(&agents),
+        w = json_string_literal(&wt),
+    );
+    fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_send_command(&mut h);
+    wait_for_status(&mut h, "timed out");
+    assert!(!recorded_argv(&root)
+        .iter()
+        .any(|call| call.first() == Some(&"pane".into())));
+    assert!(
+        !root.join("fake-herdr.active").exists(),
+        "killed fake must clean up"
+    );
+}
+
+#[test]
+fn composer_cancel_restores_draft_and_success_consumes_it() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &agents, &wt);
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_compose_command(&mut h);
+    h.type_text("keep this draft").unwrap();
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    run_compose_command(&mut h);
+    assert!(h.screen_to_string().contains("keep this draft"));
+    h.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    wait_for_status(&mut h, "Herdr selection sent");
+    run_compose_command(&mut h);
+    assert!(!h.screen_to_string().contains("keep this draft"));
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+}
+
+#[test]
+fn composer_failure_keeps_draft() {
+    let env = Env::new("", "");
+    let _timeout = EnvVarGuard::set("HERDR_TIMEOUT_MS", "20");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    let scenario = format!(
+        r#"{{"agent_list":{a},"worktree_list":{w},"delay_ms":200}}"#,
+        a = json_string_literal(&agents),
+        w = json_string_literal(&wt),
+    );
+    fs::write(root.join("herdr_scenario.json"), scenario).unwrap();
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+    select_from_start(&mut h, 5);
+    run_compose_command(&mut h);
+    h.type_text("retry me").unwrap();
+    h.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
+    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
+    wait_for_status(&mut h, "timed out");
+    run_compose_command(&mut h);
+    assert!(h.screen_to_string().contains("retry me"));
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+}
+
+#[test]
+fn composer_drafts_are_isolated_by_selection_identity() {
+    let env = Env::new("", "");
+    let root = env.root.clone();
+    let wt = worktree_json(&root, "ws-1");
+    let agents = agents_json(&format!(
+        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
+        root = root.display(),
+    ));
+    write_scenario(&root, &agents, &wt);
+
+    let mut h = env.harness();
+    open_numbered_file(&mut h, &root, 3);
+
+    let other = root.join("other.txt");
+    fs::write(&other, "OTHER1\nOTHER2\n").unwrap();
+
+    // Draft for one real file, then cancel. It must remain available after
+    // opening a different file/selection and creating another draft there.
+    select_count(&mut h, 5);
+    run_compose_command(&mut h);
+    h.type_text("draft for first file").unwrap();
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+
+    h.open_file(&other).unwrap();
+    h.render().unwrap();
+    select_count(&mut h, 6);
+    run_compose_command(&mut h);
+    h.type_text("draft for second file").unwrap();
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+
+    h.open_file(&root.join("snippet.txt")).unwrap();
+    h.render().unwrap();
+    select_count(&mut h, 5);
+    run_compose_command(&mut h);
+    assert!(h.screen_to_string().contains("draft for first file"));
+    assert!(!h.screen_to_string().contains("draft for second file"));
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+
+    h.open_file(&other).unwrap();
+    h.render().unwrap();
+    select_count(&mut h, 6);
+    run_compose_command(&mut h);
+    assert!(h.screen_to_string().contains("draft for second file"));
+    assert!(!h.screen_to_string().contains("draft for first file"));
+    h.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
 }

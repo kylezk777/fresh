@@ -209,11 +209,11 @@
     "status.no_head_version": "Žádná verze HEAD tohoto souboru",
     "status.opened_head_version": "Otevřena verze HEAD (jen pro čtení) na řádku %{line}",
     "status.file_deleted_no_open": "Soubor byl smazán — žádná pracovní kopie k otevření",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Odeslat komentáře revize agentovi Herdr",
+    "cmd.send_herdr_desc": "Odeslat komentáře revize a celkovou poznámku agentovi Herdr",
+    "status.herdr_unavailable": "Kontext Herdr není dostupný",
+    "status.herdr_send_failed": "Odeslání do Herdr se nezdařilo",
+    "status.herdr_sent": "Revize odeslána do Herdr"
   },
   "de": {
     "cmd.review_diff": "Unterschiede prufen",
@@ -317,11 +317,11 @@
     "status.no_head_version": "Keine HEAD-Version dieser Datei",
     "status.opened_head_version": "HEAD-Version (schreibgeschützt) bei Zeile %{line} geöffnet",
     "status.file_deleted_no_open": "Datei wurde gelöscht – keine Arbeitskopie zum Öffnen",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Review-Kommentare an den Herdr-Agenten senden",
+    "cmd.send_herdr_desc": "Review-Kommentare und die Gesamtnotiz an einen Herdr-Agenten senden",
+    "status.herdr_unavailable": "Herdr-Kontext ist nicht verfügbar",
+    "status.herdr_send_failed": "Senden an Herdr fehlgeschlagen",
+    "status.herdr_sent": "Review an Herdr gesendet"
   },
   "es": {
     "cmd.review_diff": "Revisar Diferencias",
@@ -425,11 +425,11 @@
     "status.no_head_version": "No hay versión HEAD de este archivo",
     "status.opened_head_version": "Versión HEAD (solo lectura) abierta en la línea %{line}",
     "status.file_deleted_no_open": "El archivo fue eliminado: no hay copia de trabajo para abrir",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Enviar comentarios de revisión al agente Herdr",
+    "cmd.send_herdr_desc": "Enviar comentarios de revisión y la nota general a un agente Herdr",
+    "status.herdr_unavailable": "El contexto de Herdr no está disponible",
+    "status.herdr_send_failed": "Error al enviar a Herdr",
+    "status.herdr_sent": "Revisión enviada a Herdr"
   },
   "fr": {
     "cmd.review_diff": "Revoir les Differences",
@@ -533,11 +533,11 @@
     "status.no_head_version": "Aucune version HEAD de ce fichier",
     "status.opened_head_version": "Version HEAD (lecture seule) ouverte à la ligne %{line}",
     "status.file_deleted_no_open": "Le fichier a été supprimé — aucune copie de travail à ouvrir",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Envoyer les commentaires de revue à l’agent Herdr",
+    "cmd.send_herdr_desc": "Envoyer les commentaires de revue et la note générale à un agent Herdr",
+    "status.herdr_unavailable": "Le contexte Herdr est indisponible",
+    "status.herdr_send_failed": "Échec de l’envoi à Herdr",
+    "status.herdr_sent": "Revue envoyée à Herdr"
   },
   "it": {
     "cmd.review_diff": "Revisiona differenze",
@@ -641,11 +641,11 @@
     "status.no_head_version": "Nessuna versione HEAD di questo file",
     "status.opened_head_version": "Versione HEAD (sola lettura) aperta alla riga %{line}",
     "status.file_deleted_no_open": "Il file è stato eliminato — nessuna copia di lavoro da aprire",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Invia commenti di revisione all’agente Herdr",
+    "cmd.send_herdr_desc": "Invia i commenti di revisione e la nota generale a un agente Herdr",
+    "status.herdr_unavailable": "Il contesto Herdr non è disponibile",
+    "status.herdr_send_failed": "Invio a Herdr non riuscito",
+    "status.herdr_sent": "Revisione inviata a Herdr"
   },
   "ja": {
     "cmd.review_diff": "差分レビュー",
@@ -749,11 +749,11 @@
     "status.no_head_version": "このファイルの HEAD バージョンがありません",
     "status.opened_head_version": "HEAD バージョン（読み取り専用）を %{line} 行目で開きました",
     "status.file_deleted_no_open": "ファイルは削除されました — 開く作業コピーがありません",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Herdrエージェントにレビューコメントを送信",
+    "cmd.send_herdr_desc": "レビューコメントと全体メモをHerdrエージェントに送信",
+    "status.herdr_unavailable": "Herdrコンテキストを利用できません",
+    "status.herdr_send_failed": "Herdrへの送信に失敗しました",
+    "status.herdr_sent": "レビューをHerdrに送信しました"
   },
   "ko": {
     "cmd.review_diff": "차이점 검토",
@@ -857,11 +857,11 @@
     "status.no_head_version": "이 파일의 HEAD 버전이 없습니다",
     "status.opened_head_version": "HEAD 버전(읽기 전용)을 %{line}번째 줄에서 열었습니다",
     "status.file_deleted_no_open": "파일이 삭제되었습니다 — 열 작업 복사본이 없습니다",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Herdr 에이전트에 리뷰 댓글 보내기",
+    "cmd.send_herdr_desc": "리뷰 댓글과 전체 메모를 Herdr 에이전트에 보냅니다",
+    "status.herdr_unavailable": "Herdr 컨텍스트를 사용할 수 없습니다",
+    "status.herdr_send_failed": "Herdr 전송에 실패했습니다",
+    "status.herdr_sent": "리뷰를 Herdr로 보냈습니다"
   },
   "pt-BR": {
     "cmd.review_diff": "Revisar Diferencas",
@@ -965,11 +965,11 @@
     "status.no_head_version": "Nenhuma versão HEAD deste arquivo",
     "status.opened_head_version": "Versão HEAD (somente leitura) aberta na linha %{line}",
     "status.file_deleted_no_open": "O arquivo foi excluído — nenhuma cópia de trabalho para abrir",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Enviar comentários da revisão ao agente Herdr",
+    "cmd.send_herdr_desc": "Enviar comentários da revisão e a nota geral a um agente Herdr",
+    "status.herdr_unavailable": "O contexto do Herdr não está disponível",
+    "status.herdr_send_failed": "Falha ao enviar para o Herdr",
+    "status.herdr_sent": "Revisão enviada para o Herdr"
   },
   "ru": {
     "cmd.review_diff": "Просмотр изменений",
@@ -1073,11 +1073,11 @@
     "status.no_head_version": "Нет версии HEAD этого файла",
     "status.opened_head_version": "Версия HEAD (только для чтения) открыта на строке %{line}",
     "status.file_deleted_no_open": "Файл был удалён — нет рабочей копии для открытия",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Отправить комментарии ревью агенту Herdr",
+    "cmd.send_herdr_desc": "Отправить комментарии ревью и общую заметку агенту Herdr",
+    "status.herdr_unavailable": "Контекст Herdr недоступен",
+    "status.herdr_send_failed": "Не удалось отправить в Herdr",
+    "status.herdr_sent": "Ревью отправлено в Herdr"
   },
   "th": {
     "cmd.review_diff": "ตรวจสอบความแตกต่าง",
@@ -1181,11 +1181,11 @@
     "status.no_head_version": "ไม่มีเวอร์ชัน HEAD ของไฟล์นี้",
     "status.opened_head_version": "เปิดเวอร์ชัน HEAD (อ่านอย่างเดียว) ที่บรรทัด %{line}",
     "status.file_deleted_no_open": "ไฟล์ถูกลบแล้ว — ไม่มีสำเนาทำงานให้เปิด",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "ส่งความคิดเห็นการรีวิวไปยังเอเจนต์ Herdr",
+    "cmd.send_herdr_desc": "ส่งความคิดเห็นการรีวิวและบันทึกโดยรวมไปยังเอเจนต์ Herdr",
+    "status.herdr_unavailable": "ไม่สามารถใช้บริบท Herdr ได้",
+    "status.herdr_send_failed": "ส่งไปยัง Herdr ไม่สำเร็จ",
+    "status.herdr_sent": "ส่งการรีวิวไปยัง Herdr แล้ว"
   },
   "uk": {
     "cmd.review_diff": "Перегляд змін",
@@ -1289,11 +1289,11 @@
     "status.no_head_version": "Немає версії HEAD цього файлу",
     "status.opened_head_version": "Відкрито версію HEAD (лише читання) на рядку %{line}",
     "status.file_deleted_no_open": "Файл було видалено — немає робочої копії для відкриття",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Надіслати коментарі рев'ю агенту Herdr",
+    "cmd.send_herdr_desc": "Надіслати коментарі рев'ю та загальну нотатку агенту Herdr",
+    "status.herdr_unavailable": "Контекст Herdr недоступний",
+    "status.herdr_send_failed": "Не вдалося надіслати до Herdr",
+    "status.herdr_sent": "Рев'ю надіслано до Herdr"
   },
   "vi": {
     "cmd.review_diff": "Xem xét khác biệt",
@@ -1397,11 +1397,11 @@
     "status.no_head_version": "Không có phiên bản HEAD của tệp này",
     "status.opened_head_version": "Đã mở phiên bản HEAD (chỉ đọc) tại dòng %{line}",
     "status.file_deleted_no_open": "Tệp đã bị xóa — không có bản sao làm việc để mở",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "Gửi nhận xét đánh giá đến tác tử Herdr",
+    "cmd.send_herdr_desc": "Gửi nhận xét đánh giá và ghi chú chung đến tác tử Herdr",
+    "status.herdr_unavailable": "Không có ngữ cảnh Herdr",
+    "status.herdr_send_failed": "Gửi đến Herdr thất bại",
+    "status.herdr_sent": "Đã gửi đánh giá đến Herdr"
   },
   "zh-CN": {
     "cmd.review_diff": "审查差异",
@@ -1505,10 +1505,10 @@
     "status.no_head_version": "此文件没有 HEAD 版本",
     "status.opened_head_version": "已在第 %{line} 行打开 HEAD 版本（只读）",
     "status.file_deleted_no_open": "文件已删除 — 没有可打开的工作副本",
-    "cmd.send_herdr": "Send Review Comments to Herdr Agent",
-    "cmd.send_herdr_desc": "Send review comments and the overall note to a Herdr agent",
-    "status.herdr_unavailable": "Herdr Context is unavailable",
-    "status.herdr_send_failed": "Herdr send failed",
-    "status.herdr_sent": "Review sent to Herdr"
+    "cmd.send_herdr": "向 Herdr 代理发送审查评论",
+    "cmd.send_herdr_desc": "向 Herdr 代理发送审查评论和总体备注",
+    "status.herdr_unavailable": "Herdr 上下文不可用",
+    "status.herdr_send_failed": "发送到 Herdr 失败",
+    "status.herdr_sent": "审查已发送到 Herdr"
   }
 }

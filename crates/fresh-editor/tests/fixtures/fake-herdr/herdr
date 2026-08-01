@@ -21,6 +21,10 @@
 #   { "agent_list":    <string emitted verbatim for `agent list`>,
 #     "worktree_list": <string emitted verbatim for `worktree list --json`>,
 #     "agent_get":     <string emitted verbatim for `agent get PANE`>,
+#     "agent_get_sequence": [<JSON string>, ...],
+#     "agent_get_exit":    <int exit code for `agent get`>,
+#     "delay_ms":          <milliseconds to delay every command>,
+#     "delay_by_command":  {"agent get PANE": <milliseconds>},
 #     "send_exit":     <int exit code for `pane send-text`; default 0>,
 #     "send_stderr":   <string written to stderr on `pane send-text`> }
 #
@@ -29,6 +33,26 @@ set -euo pipefail
 cwd="$(pwd)"
 log="$cwd/herdr_calls.log"
 scenario="$cwd/herdr_scenario.json"
+active="$cwd/fake-herdr.active"
+
+printf '%s\n' "$$" >"$active" 2>/dev/null || true
+cleanup() { rm -f "$active"; }
+trap cleanup EXIT INT TERM
+
+if command -v python3 >/dev/null 2>&1 && [ -f "$scenario" ]; then
+  python3 - "$scenario" "$@" <<'PY' 2>/dev/null || true
+import json, sys, time
+try:
+    scenario = json.load(open(sys.argv[1]))
+    args = sys.argv[2:]
+    command = " ".join(args[:2]) if args[:1] == ["pane"] else " ".join(args[:2])
+    delay = scenario.get("delay_by_command", {}).get(
+        command, scenario.get("delay_ms", 0))
+    time.sleep(max(0, float(delay)) / 1000)
+except Exception:
+    pass
+PY
+fi
 
 # Record argv ATOMICALLY: concurrent invocations (the plugin issues `agent
 # list` and `worktree list --json` via Promise.all) must not interleave. Each
@@ -54,7 +78,7 @@ emit_scenario_field() {
     # Prefer python3 if available (robust JSON), else a sed fallback that grabs
     # a top-level string value. Tests always write valid scenario JSON.
     if command -v python3 >/dev/null 2>&1; then
-      python3 - "$scenario" "$key" <<'PY' 2>/dev/null || printf '%s' "$default"
+      python3 - "$scenario" "$key" "$default" <<'PY' 2>/dev/null || printf '%s' "$default"
 import json, sys
 try:
     o = json.load(open(sys.argv[1]))
@@ -86,7 +110,17 @@ case "$subcmd" in
         python3 - "$scenario" "${3:-}" <<'PY' 2>/dev/null || true
 import json, sys
 o = json.load(open(sys.argv[1]))
-if o.get("agent_get") is not None:
+sequence = o.get("agent_get_sequence")
+if isinstance(sequence, list) and sequence:
+    marker = sys.argv[1] + ".agent_get_count"
+    try:
+        index = int(open(marker).read())
+    except Exception:
+        index = 0
+    value = sequence[min(index, len(sequence) - 1)]
+    open(marker, "w").write(str(index + 1))
+    print(value if isinstance(value, str) else json.dumps(value), end="")
+elif o.get("agent_get") is not None:
     print(o["agent_get"], end="")
 else:
     agents = json.loads(o.get("agent_list", '{"result":{"agents":[]}}'))
@@ -97,6 +131,7 @@ PY
       else
         emit_scenario_field "agent_get" '{"id":3,"result":{"agent":null}}'
       fi
+      exit "$(emit_scenario_field agent_get_exit 0)"
     else
       # `agent list` — emit canned JSON (no --json flag for this subcommand).
       emit_scenario_field "agent_list" '{"id":1,"result":{"agents":[]}}'
