@@ -65,24 +65,6 @@ struct EnvVarGuard {
     old: Option<String>,
 }
 
-struct LocaleGuard {
-    old: String,
-}
-
-impl LocaleGuard {
-    fn set(locale: &str) -> Self {
-        let old = fresh::i18n::current_locale();
-        fresh::i18n::set_locale(locale);
-        Self { old }
-    }
-}
-
-impl Drop for LocaleGuard {
-    fn drop(&mut self) {
-        fresh::i18n::set_locale(&self.old);
-    }
-}
-
 impl EnvVarGuard {
     fn set(key: &'static str, val: &str) -> Self {
         let old = std::env::var(key).ok();
@@ -332,40 +314,18 @@ fn run_send_command(harness: &mut EditorTestHarness) {
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
-    // Phase 2 adds an optional comment prompt, but rejected selections return
-    // directly with a status. Wait for either state so negative tests do not
-    // hang waiting for a prompt that must not exist.
+    // Quick-send no longer has a comment prompt, so the transient
+    // is_prompting() signal is gone. The command settles into exactly one
+    // of: the agent picker (is_prompting), or a Herdr status message — success
+    // ("Herdr: sent lines …") or any rejection/discovery/send error (all routed
+    // through status.with_prefix → "Herdr: <detail>"). Every terminal state
+    // therefore satisfies is_prompting() OR a status bar containing "Herdr:".
+    // No auto-Enter: there is no comment prompt to dismiss, and Enter would
+    // wrongly confirm the picker's first suggestion in multi-agent tests.
     harness
         .wait_until(|h| {
-            h.editor().is_prompting()
-                || h.get_status_bar().contains("no selection")
-                || h.get_status_bar().contains("not supported")
-                || h.get_status_bar().contains("payload is")
+            h.editor().is_prompting() || h.get_status_bar().contains("Herdr:")
         })
-        .unwrap();
-    if harness.editor().is_prompting() {
-        harness
-            .send_key(KeyCode::Enter, KeyModifiers::NONE)
-            .unwrap();
-    }
-}
-
-/// Run the quick-send command and answer its optional comment prompt.
-fn run_send_command_with_comment(harness: &mut EditorTestHarness, comment: &str) {
-    harness
-        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
-        .unwrap();
-    harness.type_text("Herdr: Send Selection to Agent").unwrap();
-    harness
-        .wait_until(|h| h.screen_to_string().contains("Send Selection to Agent"))
-        .unwrap();
-    harness
-        .send_key(KeyCode::Enter, KeyModifiers::NONE)
-        .unwrap();
-    harness.wait_for_prompt().unwrap();
-    harness.type_text(comment).unwrap();
-    harness
-        .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
 }
 
@@ -894,33 +854,6 @@ fn env_guard_restores_on_drop() {
 }
 
 #[test]
-fn comment_payload_is_sent_and_not_reused() {
-    let env = Env::new("", "");
-    let root = env.root.clone();
-    let wt = worktree_json(&root, "ws-1");
-    let agents = agents_json(&format!(
-        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
-        root = root.display(),
-    ));
-    write_scenario(&root, &agents, &wt);
-
-    let mut h = env.harness();
-    open_numbered_file(&mut h, &root, 3);
-    select_from_start(&mut h, 5);
-    run_send_command_with_comment(&mut h, "explain the race");
-    wait_for_call_count(&mut h, &root, 4);
-    let calls = recorded_argv(&root);
-    let first_payload = calls.last().unwrap()[3].clone();
-    assert!(first_payload.contains("Comment: explain the race"));
-
-    run_send_command(&mut h);
-    wait_for_call_count(&mut h, &root, 8);
-    let calls = recorded_argv(&root);
-    assert_eq!(calls.len(), 8, "two complete sends expected: {calls:?}");
-    assert!(!calls.last().unwrap()[3].contains("explain the race"));
-}
-
-#[test]
 fn picker_selection_and_remembered_target_reuse() {
     let env = Env::new("", "");
     let root = env.root.clone();
@@ -1018,42 +951,6 @@ fn identity_change_blocks_send() {
         recorded_argv(&root).len(),
         3,
         "identity failure must not send"
-    );
-}
-
-#[test]
-fn comment_counts_toward_utf8_payload_cap() {
-    let env = Env::new("", "");
-    let root = env.root.clone();
-    let wt = worktree_json(&root, "ws-1");
-    let agents = agents_json(&format!(
-        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
-        root = root.display(),
-    ));
-    write_scenario(&root, &agents, &wt);
-    let mut h = env.harness();
-    let content = "a".repeat(65_000);
-    let _ = h.load_buffer_from_text_named("cap.txt", &content).unwrap();
-    h.render().unwrap();
-    h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
-        .unwrap();
-    h.send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
-        .unwrap();
-    h.type_text("Herdr: Send Selection to Agent").unwrap();
-    h.wait_until(|h| h.screen_to_string().contains("Send Selection to Agent"))
-        .unwrap();
-    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
-    h.wait_for_prompt().unwrap();
-    let _locale = LocaleGuard::set("es");
-    h.type_text(&"b".repeat(2_000)).unwrap();
-    h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();
-    h.wait_until(|h| h.get_status_bar().contains("la carga"))
-        .unwrap();
-    assert!(!h.get_status_bar().contains("payload is"));
-    assert_eq!(
-        recorded_argv(&root).len(),
-        0,
-        "cap must reject before discovery"
     );
 }
 

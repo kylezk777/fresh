@@ -765,15 +765,7 @@ async function herdrSendSelectionAsync(): Promise<void> {
     return;
   }
   sel = captured;
-  const comment = await editor.prompt(
-    translated("prompt.comment"),
-    "",
-  );
-  if (comment === null) {
-    editor.setStatus(translated("status.cancelled"));
-    return;
-  }
-  const built = buildPayload(sel, comment);
+  const built = buildPayload(sel);
   if (!built.ok) {
     editor.setStatus(translated("status.with_prefix", { detail: translatedError(built.error) }));
     return;
