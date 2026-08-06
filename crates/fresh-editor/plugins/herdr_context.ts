@@ -640,9 +640,15 @@ type PayloadResult = { ok: true; payload: string } | { ok: false; error: string 
  *  uses `editor.utf8ByteLength` (UTF-8 bytes), NOT JS `.length` (UTF-16 code
  *  units) — a payload of multi-byte chars has fewer code units than bytes. */
 function buildPayload(sel: Selection, comment = ""): PayloadResult {
-  const header = `File: ${sel.path} (lines ${sel.startLine}-${sel.endLine})\n\n`;
-  const commentHeader = comment.length > 0 ? `Comment: ${comment}\n\n` : "";
-  const payload = header + commentHeader + sel.text;
+  // Lean payload: only the file locator + optional comment, NOT the
+  // selection text. The agent already lives in the same workspace and can
+  // open the file at the given lines itself, so shipping the code body
+  // would just bloat the injected context. `captureSelection` still reads
+  // the text (for draft identity + the absurd-selection guard), but the
+  // payload stays tiny. No trailing newline — Phase 1 forbids auto-submit
+  // (the agent must press Enter itself).
+  const header = `File: ${sel.path} (lines ${sel.startLine}-${sel.endLine})`;
+  const payload = comment.length > 0 ? `${header}\n\nComment: ${comment}` : header;
   const payloadBytes = editor.utf8ByteLength(payload);
   if (payloadBytes > MAX_PAYLOAD_BYTES) {
     return {

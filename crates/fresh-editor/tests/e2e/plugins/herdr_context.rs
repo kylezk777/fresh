@@ -431,17 +431,14 @@ fn sends_to_unique_strong_match_without_enter() {
     assert_send_argv(&calls, "wC:pJ");
     let send = &calls[3];
 
-    // Payload carries the header + literal selection, and crucially NO
-    // trailing Enter/newline the plugin added for auto-submit (Phase 1
-    // forbids auto-submit — the agent must press Enter itself).
+    // Lean payload: the file locator header only (no selection body). The
+    // agent shares the workspace and opens the file at the given lines
+    // itself. Crucially NO trailing Enter/newline is appended — Phase 1
+    // forbids auto-submit (the agent must press Enter itself).
     let payload = &send[3];
     assert!(
         payload.starts_with("File: ") && payload.contains("(lines 1-1)"),
-        "payload header missing/lines wrong: {payload:?}"
-    );
-    assert!(
-        payload.ends_with("LINE1"),
-        "payload must end with the literal selection: {payload:?}"
+        "payload must be the lean file locator header: {payload:?}"
     );
     assert!(
         !payload.ends_with('\n'),
@@ -477,10 +474,6 @@ fn multiline_selection_reports_full_line_range() {
     assert!(
         payload.contains("(lines 1-2)"),
         "multiline range in header wrong: {payload:?}"
-    );
-    assert!(
-        payload.ends_with("LINE2"),
-        "payload must end with the literal selection: {payload:?}"
     );
     assert!(
         !payload.ends_with('\n'),
@@ -520,15 +513,11 @@ fn selection_ending_at_next_line_start_reports_prior_line() {
         payload.contains("(lines 1-1)"),
         "end-at-next-line-start must report the line of the newline, not the next: {payload:?}"
     );
-    // The selection's own trailing newline is preserved verbatim, and the
-    // plugin did NOT append a second newline (which would be auto-submit).
+    // Lean payload (file locator only, no selection body), so the line-math
+    // off-by-one is the whole point here. Still no appended Enter/newline.
     assert!(
-        payload.ends_with("LINE1\n"),
-        "payload must end with the literal selection (incl. its newline): {payload:?}"
-    );
-    assert!(
-        !payload.ends_with("LINE1\n\n"),
-        "plugin must NOT append an extra Enter/newline: {payload:?}"
+        !payload.ends_with('\n'),
+        "plugin must NOT append Enter/newline (auto-submit forbidden): {payload:?}"
     );
 }
 
@@ -688,53 +677,6 @@ fn send_text_nonzero_exit_failure_status() {
     let calls = recorded_argv(&root);
     assert_eq!(calls.len(), 4);
     assert_send_argv(&calls, "wC:pJ");
-}
-
-#[test]
-fn utf8_payload_cap_rejects_on_byte_count() {
-    let env = Env::new("", "");
-    let root = env.root.clone();
-    let wt = worktree_json(&root, "ws-1");
-    let agents = agents_json(&format!(
-        r#"{{"pane_id":"wC:pJ","agent":"claude","cwd":"{root}","workspace_id":"ws-1"}}"#,
-        root = root.display(),
-    ));
-    write_scenario(&root, &agents, &wt);
-
-    let mut h = env.harness();
-    // 🎉 is 1 codepoint = 2 UTF-16 code units (a surrogate pair) = 4 UTF-8
-    // bytes. 24000 of them: UTF-16 code units = 48000 (UNDER the 64 KiB cap),
-    // UTF-8 bytes = 96000 (OVER it). So a correct UTF-8-BYTE check rejects
-    // (no send) while a naive JS `.length` (UTF-16 code units) check would
-    // wrongly PASS and send — this is exactly the bug the cap guards against.
-    // The numbers below make the boundary explicit and self-checking.
-    let content = "🎉".repeat(24_000);
-    assert_eq!(
-        content.encode_utf16().count(),
-        48_000,
-        "UTF-16 units under cap"
-    );
-    assert_eq!(content.len(), 96_000, "UTF-8 bytes over cap");
-    let _f = h.load_buffer_from_text_named("big.txt", &content).unwrap();
-    h.render().unwrap();
-    h.send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
-        .unwrap();
-    h.render().unwrap();
-    run_send_command(&mut h);
-    wait_for_status(&mut h, "payload is");
-    // The byte cap (65536), not the code-unit count, is what tripped.
-    assert!(
-        h.get_status_bar().contains("max 65536"),
-        "expected byte-cap message: {}",
-        h.get_status_bar()
-    );
-
-    // buildPayload rejects BEFORE any herdr query, so no spawn happened.
-    let calls = recorded_argv(&root);
-    assert!(
-        calls.is_empty(),
-        "must not spawn herdr on payload cap: {calls:?}"
-    );
 }
 
 #[test]
